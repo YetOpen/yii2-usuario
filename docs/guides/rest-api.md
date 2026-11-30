@@ -51,6 +51,7 @@ public function getAccessToken()
 To use the REST API:
 - Ensure the module is configured in your `config.php` as usual: `'modules' => ['user' => ['class' => Da\User\Module::class]]`.
 - No additional configuration is required for the basic login endpoint, but you may need to set up CORS or API-specific auth filters in your application.
+- The RBAC endpoints (`api/v1/AuthController`) and the deprecated `rest/v1/SecurityController` authenticate with `sizeg\jwt\JwtHttpBearerAuth`. Its package is not installed with yii2-usuario: require it (`composer require sizeg/yii2-jwt:^2.0`) and configure its `jwt` application component, e.g. `'jwt' => ['class' => \sizeg\jwt\Jwt::class, 'key' => '<your secret key>']`. Without it, these endpoints fail with a class-not-found error.
 - Events: The login process triggers standard FormEvent events, allowing custom logic before/after login.
 
 For more on events or extending the module, refer to the Events section.
