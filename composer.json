@@ -62,7 +62,6 @@
         "squizlabs/php_codesniffer": "*",
         "phpmd/phpmd": "@stable",
         "codeception/codeception": "^4|^5",
-        "roave/security-advisories": "dev-master",
         "codeception/module-filesystem": "^2|^3",
         "codeception/module-yii2": "^1.1",
         "codeception/module-asserts": "^2|^3",
@@ -80,9 +79,6 @@
         }
     },
     "config": {
-        "platform": {
-            "php": "7.4"
-        },
         "preferred-install": {
             "*": "auto"
         },
