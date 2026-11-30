@@ -173,6 +173,14 @@ registration process.
 
 If `true` views will display flash messages. Disable this if you want to handle messages display in your views.
 
+#### redirectLoginOnInvalidCsrfToken (type: `boolean`, default: `false`)
+
+If `true`, a login form submitted with an invalid CSRF token redirects to a fresh login page with a warning flash
+message ("The login page had expired. Please enter your credentials again."), instead of answering
+`400 Unable to verify your data submission`. It happens when the login page stays open until the browser no longer
+has the CSRF cookie. The submitted credentials are discarded and never checked, so the CSRF protection of the login
+is unchanged. Only `security/login` is affected; the message is shown only when `enableFlashMessages` is `true`.
+
 #### enableSwitchIdentities (type: `boolean`, default: `true`)
 
 If `true` allows switching identities for the admin user.

@@ -146,6 +146,13 @@ class Module extends BaseModule
      */
     public $enableFlashMessages = true;
     /**
+     * @var bool whether a login form submitted with an invalid CSRF token (typically a login page left open
+     *           until the browser lost the CSRF cookie) redirects to a fresh login page, with a flash message,
+     *           instead of answering "400 Unable to verify your data submission". The submitted credentials
+     *           are discarded either way.
+     */
+    public $redirectLoginOnInvalidCsrfToken = false;
+    /**
      * @var bool whether to be able to, as an admin, impersonate other users
      */
     public $enableSwitchIdentities = true;
