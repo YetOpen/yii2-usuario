@@ -94,6 +94,38 @@ class SecurityController extends Controller
     }
 
     /**
+     * With Module::$redirectLoginOnInvalidCsrfToken, a login form submitted with an invalid CSRF token is
+     * answered with a redirect to a fresh login page instead of a 400 error. The request is never processed.
+     *
+     * {@inheritdoc}
+     */
+    public function beforeAction($action)
+    {
+        $request = Yii::$app->request;
+        if (
+            $this->module->redirectLoginOnInvalidCsrfToken
+            && $action->id === 'login'
+            && $this->enableCsrfValidation
+            && $request->enableCsrfValidation
+            && $request->getIsPost()
+            && !$request->validateCsrfToken()
+        ) {
+            if ($this->module->enableFlashMessages && !$request->getIsAjax()) {
+                Yii::$app->session->setFlash(
+                    'warning',
+                    Yii::t('usuario', 'The login page had expired. Please enter your credentials again.')
+                );
+            }
+            // A new GET renders the form with a new token and sets its cookie.
+            Yii::$app->response->redirect(['/' . $this->getUniqueId() . '/login']);
+
+            return false;
+        }
+
+        return parent::beforeAction($action);
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function actions()

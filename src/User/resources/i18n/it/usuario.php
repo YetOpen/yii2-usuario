@@ -250,6 +250,7 @@ return [
     'The confirmation link is invalid or expired. Please try requesting a new one.' => 'Il link di conferma non è valido o scaduto. Per favore prova a richiederne uno nuovo',
     'The email address set is: "{0}".' => 'L\'indirizzo email impostato è: "{0}".',
     'The email sending failed, please check your configuration.' => 'L\'invio della email non è riuscito, verifica la configurazione',
+    'The login page had expired. Please enter your credentials again.' => 'La pagina di accesso era scaduta. Inserisci di nuovo le credenziali.',
     'The phone number set is: "{0}".' => 'Il numero di telefono impostato è: "{0}".',
     'The requested page does not exist.' => 'La pagina richiesta non esiste.',
     'The sms sending failed, please check your configuration.' => 'L\'invio del messaggio di testo non è riuscito, verifica il numero di cellulare o contatta l\'assistenza',

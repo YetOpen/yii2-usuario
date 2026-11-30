@@ -2,6 +2,8 @@
 
 ## dev
 
+- New: `Module::$redirectLoginOnInvalidCsrfToken` (default `false`): a login form submitted with an invalid CSRF token (a login page left open until the browser lost the CSRF cookie) redirects to a fresh login page with a warning flash message instead of answering `400 Unable to verify your data submission`; the submitted credentials are never checked
+
 ## 1.7.0 Nov 23rd, 2026
 
 **Upgrading**: run the migrations, three are new in this release:
