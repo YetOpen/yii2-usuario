@@ -2,6 +2,8 @@
 
 ## dev
 
+- Fix: the test suite and the GitHub workflow work again on every PHP version of the matrix (7.4 to 8.4): no `config.platform` pin and no `roave/security-advisories` in `require-dev` (it refused every PHP release with open advisories, so `composer install` always failed), Codeception 5 suite keys (`actor`, `paths.output`), `imagick` in the workflow, a vendor cache per PHP version, phpstan without errors (unused `MailAwareTrait` removed from `UserConfirmationService`, optional `sizeg/yii2-jwt` class ignored)
+
 - New: `Module::$redirectLoginOnInvalidCsrfToken` (default `false`): a login form submitted with an invalid CSRF token (a login page left open until the browser lost the CSRF cookie) redirects to a fresh login page with a warning flash message instead of answering `400 Unable to verify your data submission`; the submitted credentials are never checked
 
 ## 1.7.0 Nov 23rd, 2026
