@@ -41,7 +41,17 @@ class SecurityController extends Controller
     use ContainerAwareTrait;
     use ModuleAwareTrait;
 
+    /**
+     * Session key of the login waiting for its second factor: see {@see storePendingTwoFactorLogin()}
+     */
+    const PENDING_TWO_FACTOR_LOGIN = 'credentials';
+
     protected $socialNetworkAccountQuery;
+    /**
+     * @var int seconds during which a password verified at the first step of a two factor login allows the code
+     * step (`confirm`) and the recovery-code step. Afterwards the user is sent back to the login form.
+     */
+    public $twoFactorPendingLoginLifetime = 600;
 
     /**
      * SecurityController constructor.
@@ -183,11 +193,7 @@ class SecurityController extends Controller
                 if ($user->auth_tf_enabled) {
                     // A code still pending for this user is kept: the code step reuses it,
                     // so submitting the password again does not send another e-mail / SMS.
-                    Yii::$app->session->set('credentials', [
-                        'login' => $form->login,
-                        'pwd' => $form->password,
-                        'rememberMe' => (bool) $form->rememberMe,
-                    ]);
+                    $this->storePendingTwoFactorLogin($form);
                     return $this->redirect(['confirm']);
                 }
             }
@@ -221,17 +227,20 @@ class SecurityController extends Controller
             return $this->goHome();
         }
 
-        if (!Yii::$app->session->has('credentials')) {
+        $user = $this->findPendingTwoFactorUser();
+        if ($user === null) {
             return $this->redirect(['login']);
         }
 
-        $credentials = Yii::$app->session->get('credentials');
+        $credentials = Yii::$app->session->get(self::PENDING_TWO_FACTOR_LOGIN);
         /**
         * @var LoginForm $form
         */
         $form = $this->make(LoginForm::class);
         $form->login = $credentials['login'];
-        $form->password = $credentials['pwd'];
+        // The password was verified at the first step and is not kept: only the code is checked here.
+        $form->setUser($user);
+        $form->setPasswordVerified(true);
         // "Remember me" was chosen at the first step: the code form does not ask again.
         $form->rememberMe = !empty($credentials['rememberMe']);
         $form->setScenario('2fa');
@@ -251,7 +260,7 @@ class SecurityController extends Controller
             $this->trigger(FormEvent::EVENT_BEFORE_LOGIN, $event);
 
             if ($form->login()) {
-                Yii::$app->session->set('credentials', null);
+                Yii::$app->session->set(self::PENDING_TWO_FACTOR_LOGIN, null);
                 $this->clearTwoFactorCode($form->getUser());
 
                 $form->getUser()->updateAttributes(['last_login_at' => time()]);
@@ -264,13 +273,6 @@ class SecurityController extends Controller
         } else {
             $module = Yii::$app->getModule('user');
             $validators = $module->twoFactorAuthenticationValidators;
-            $credentials = Yii::$app->session->get('credentials');
-            $login = $credentials['login'];
-            $userModel = $this->getClassMap()->get(User::class);
-            $user = $userModel::findOne(['email' => $login]);
-            if ($user == null) {
-                $user = $userModel::findOne(['username' => $login]);
-            }
             $tfType = $user->getAuthTfType();
 
             $class = ArrayHelper::getValue($validators, $tfType.'.class');
@@ -308,18 +310,8 @@ class SecurityController extends Controller
             return $this->goHome();
         }
 
-        if (!Yii::$app->session->has('credentials')) {
-            return $this->redirect(['login']);
-        }
-
-        $credentials = Yii::$app->session->get('credentials');
-        $userModel = $this->getClassMap()->get(User::class);
-        $user = $userModel::findOne(['email' => $credentials['login']]);
+        $user = $this->findPendingTwoFactorUser();
         if ($user === null) {
-            $user = $userModel::findOne(['username' => $credentials['login']]);
-        }
-
-        if ($user === null || !$user->auth_tf_enabled) {
             return $this->redirect(['login']);
         }
 
@@ -355,7 +347,7 @@ class SecurityController extends Controller
                         Yii::error("Failed to send 2FA-disabled notification to user {$user->id}: {$e->getMessage()}", __METHOD__);
                     }
 
-                    Yii::$app->session->set('credentials', null);
+                    Yii::$app->session->set(self::PENDING_TWO_FACTOR_LOGIN, null);
                     Yii::$app
                         ->getSession()
                         ->setFlash(
@@ -378,6 +370,55 @@ class SecurityController extends Controller
                 'module' => $this->module,
             ]
         );
+    }
+
+    /**
+     * Records in the session that the user of the form passed the password step of a two factor login.
+     *
+     * The password itself is never stored: the session lives in the session storage (files, Redis, a database)
+     * and may end up in logs or error reports, and the code step does not need it. `login` is kept as typed, for
+     * the applications that read it (e.g. to throttle the code step per user).
+     *
+     * @param LoginForm $form a form whose password has just been validated
+     */
+    protected function storePendingTwoFactorLogin(LoginForm $form)
+    {
+        Yii::$app->session->set(self::PENDING_TWO_FACTOR_LOGIN, [
+            'login' => $form->login,
+            'user_id' => $form->getUser()->id,
+            'verified_at' => time(),
+            'rememberMe' => (bool) $form->rememberMe,
+        ]);
+    }
+
+    /**
+     * @return User|null the user whose password was verified in this session less than
+     * {@see $twoFactorPendingLoginLifetime} seconds ago and who still has two factor authentication enabled, null
+     * otherwise. An expired or malformed pending login (e.g. one stored by an older release, which also held the
+     * password) is removed from the session.
+     */
+    protected function findPendingTwoFactorUser()
+    {
+        $session = Yii::$app->session;
+        $credentials = $session->get(self::PENDING_TWO_FACTOR_LOGIN);
+        if (!is_array($credentials)
+            || empty($credentials['user_id'])
+            || !isset($credentials['login'], $credentials['verified_at'])
+            || isset($credentials['pwd'])
+            || (int) $credentials['verified_at'] < time() - $this->twoFactorPendingLoginLifetime
+        ) {
+            if ($credentials !== null) {
+                $session->remove(self::PENDING_TWO_FACTOR_LOGIN);
+            }
+
+            return null;
+        }
+
+        $userModel = $this->getClassMap()->get(User::class);
+        /** @var User|null $user */
+        $user = $userModel::findOne(['id' => $credentials['user_id']]);
+
+        return $user !== null && $user->auth_tf_enabled ? $user : null;
     }
 
     /**

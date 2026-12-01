@@ -1,5 +1,6 @@
 <?php
 
+use Da\User\Controller\SecurityController;
 use Da\User\Form\LoginForm;
 use Da\User\Model\User;
 use Da\User\Service\TwoFactorEmailCodeGeneratorService;
@@ -275,6 +276,90 @@ class TwoFactorCodeStepCest
         $I->sendAjaxPostRequest($url, ['tfa_token' => $token, 'code' => $code]);
 
         $I->seeResponseCodeIs(429);
+    }
+
+    public function testPasswordIsNeverKeptInTheSession(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $this->submitCredentials($I, $user->email);
+        $I->see('Two factor authentication code');
+
+        $pending = Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN);
+        $I->assertIsArray($pending);
+        $I->assertArrayNotHasKey('pwd', $pending);
+        $I->assertNotContains('qwerty', $pending, 'The password must not be stored under any key');
+        $I->assertEquals($user->id, $pending['user_id']);
+        $I->assertSame($user->email, $pending['login']);
+
+        $I->amGoingTo('complete the login with the code alone');
+        $I->submitForm('#LoginForm', ['LoginForm[twoFactorAuthenticationCode]' => $this->grabLastEmailedCode($I)]);
+        $I->assertEquals($user->id, Yii::$app->user->id);
+        $I->assertNull(Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
+    }
+
+    public function testExpiredPendingLoginGoesBackToTheLoginForm(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $this->submitCredentials($I, $user->email);
+        $code = $this->grabLastEmailedCode($I);
+        $pending = Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN);
+        $pending['verified_at'] = time() - 601;
+        Yii::$app->session->set(SecurityController::PENDING_TWO_FACTOR_LOGIN, $pending);
+
+        foreach (['/user/security/confirm', '/user/security/recovery-code'] as $route) {
+            $I->amOnRoute($route);
+            $I->seeInCurrentUrl('login');
+        }
+        $I->expectTo('find the expired pending login removed, and the code useless without it');
+        $I->assertNull(Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
+        $I->sendAjaxPostRequest(Url::to(['/user/security/confirm']), ['LoginForm' => ['twoFactorAuthenticationCode' => $code]]);
+        $I->assertTrue(Yii::$app->user->getIsGuest());
+    }
+
+    public function testPendingLoginWithAStoredPasswordIsDiscarded(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $I->amGoingTo('reach the code step with a pending login in the old format, password included');
+        $I->amOnRoute('/user/security/login');
+        Yii::$app->session->set(SecurityController::PENDING_TWO_FACTOR_LOGIN, [
+            'login' => $user->email,
+            'pwd' => 'qwerty',
+            'rememberMe' => false,
+        ]);
+        $I->amOnRoute('/user/security/confirm');
+
+        $I->seeInCurrentUrl('login');
+        $I->assertNull(Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
+    }
+
+    public function testUserBlockedBetweenTheStepsCannotSignIn(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $this->submitCredentials($I, $user->email);
+        $code = $this->grabLastEmailedCode($I);
+        $user->updateAttributes(['blocked_at' => time()]);
+        $I->submitForm('#LoginForm', ['LoginForm[twoFactorAuthenticationCode]' => $code]);
+
+        $I->assertTrue(Yii::$app->user->getIsGuest());
+    }
+
+    public function testVerifiedPasswordWithoutAUserNeverLooksOneUp(FunctionalTester $I)
+    {
+        $user = $I->grabFixture('user', 'user');
+
+        /** @var LoginForm $form */
+        $form = Yii::$container->get(LoginForm::class);
+        $form->setScenario('2fa');
+        $form->login = $user->email;
+        $form->setPasswordVerified(true);
+        $form->twoFactorAuthenticationCode = '000000';
+
+        $I->assertFalse($form->validate());
+        $I->assertNull($form->getUser());
     }
 
     private function enableEmailTwoFactor(User $user)
