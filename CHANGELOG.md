@@ -2,6 +2,11 @@
 
 ## dev
 
+## 1.7.1 Dec 2nd, 2026
+
+**Upgrading**: no migrations. A user caught between the password step and the 2FA code
+step of the web login during the upgrade has to enter the password again.
+
 - Fix: the web login no longer keeps the plaintext password in the session between the password step and the 2FA code step. The pending login (`SecurityController::PENDING_TWO_FACTOR_LOGIN`, still the `credentials` session key) now holds `login`, `user_id`, `verified_at` and `rememberMe`; `security/confirm` validates only the code, for that user (`LoginForm::setPasswordVerified()`), and both `confirm` and `recovery-code` refuse a pending login older than `SecurityController::$twoFactorPendingLoginLifetime` (default 600 seconds) or whose password changed in between (an HMAC of the password hash, keyed with the auth key, is stored instead of the password). A pending login stored by an older release (with the password) is discarded, so a user caught between the two steps during the upgrade enters the password again
 - Fix: the test suite and the GitHub workflow work again on every PHP version of the matrix (7.4 to 8.4): no `config.platform` pin and no `roave/security-advisories` in `require-dev` (it refused every PHP release with open advisories, so `composer install` always failed), Codeception 5 suite keys (`actor`, `paths.output`), `imagick` in the workflow, a vendor cache per PHP version, phpstan without errors (unused `MailAwareTrait` removed from `UserConfirmationService`, optional `sizeg/yii2-jwt` class ignored)
 - New: `Module::$redirectLoginOnInvalidCsrfToken` (default `false`): a login form submitted with an invalid CSRF token (a login page left open until the browser lost the CSRF cookie) redirects to a fresh login page with a warning flash message instead of answering `400 Unable to verify your data submission`; the submitted credentials are never checked
