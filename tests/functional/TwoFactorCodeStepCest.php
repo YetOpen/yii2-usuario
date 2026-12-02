@@ -335,6 +335,23 @@ class TwoFactorCodeStepCest
         $I->assertNull(Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
     }
 
+    public function testPasswordChangedBetweenTheStepsDiscardsThePendingLogin(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $this->submitCredentials($I, $user->email);
+        $code = $this->grabLastEmailedCode($I);
+        $I->assertArrayNotHasKey('password_hash', Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
+
+        $I->amGoingTo('change the password before the code is entered');
+        $user->updateAttributes(['password_hash' => Yii::$app->security->generatePasswordHash('new-password', 4)]);
+        $I->submitForm('#LoginForm', ['LoginForm[twoFactorAuthenticationCode]' => $code]);
+
+        $I->assertTrue(Yii::$app->user->getIsGuest());
+        $I->seeInCurrentUrl('login');
+        $I->assertNull(Yii::$app->session->get(SecurityController::PENDING_TWO_FACTOR_LOGIN));
+    }
+
     public function testUserBlockedBetweenTheStepsCannotSignIn(FunctionalTester $I)
     {
         $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));

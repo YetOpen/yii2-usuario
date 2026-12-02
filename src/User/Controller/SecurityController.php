@@ -377,7 +377,8 @@ class SecurityController extends Controller
      *
      * The password itself is never stored: the session lives in the session storage (files, Redis, a database)
      * and may end up in logs or error reports, and the code step does not need it. `login` is kept as typed, for
-     * the applications that read it (e.g. to throttle the code step per user).
+     * the applications that read it (e.g. to throttle the code step per user). A fingerprint of the password hash
+     * ({@see passwordFingerprint()}) lets the code step notice a password changed in between.
      *
      * @param LoginForm $form a form whose password has just been validated
      */
@@ -387,15 +388,26 @@ class SecurityController extends Controller
             'login' => $form->login,
             'user_id' => $form->getUser()->id,
             'verified_at' => time(),
+            'password_fingerprint' => $this->passwordFingerprint($form->getUser()),
             'rememberMe' => (bool) $form->rememberMe,
         ]);
     }
 
     /**
+     * @param User $user
+     * @return string an HMAC of the user's password hash, keyed with the user's auth key: it changes whenever the
+     * password (or the auth key) does, and reveals nothing about either
+     */
+    protected function passwordFingerprint(User $user)
+    {
+        return hash_hmac('sha256', (string) $user->password_hash, (string) $user->auth_key);
+    }
+
+    /**
      * @return User|null the user whose password was verified in this session less than
-     * {@see $twoFactorPendingLoginLifetime} seconds ago and who still has two factor authentication enabled, null
-     * otherwise. An expired or malformed pending login (e.g. one stored by an older release, which also held the
-     * password) is removed from the session.
+     * {@see $twoFactorPendingLoginLifetime} seconds ago, whose password has not changed since and who still has two
+     * factor authentication enabled, null otherwise. Any other pending login (expired, malformed, stored by an older
+     * release that also held the password, or for a password changed in between) is removed from the session.
      */
     protected function findPendingTwoFactorUser()
     {
@@ -403,7 +415,7 @@ class SecurityController extends Controller
         $credentials = $session->get(self::PENDING_TWO_FACTOR_LOGIN);
         if (!is_array($credentials)
             || empty($credentials['user_id'])
-            || !isset($credentials['login'], $credentials['verified_at'])
+            || !isset($credentials['login'], $credentials['verified_at'], $credentials['password_fingerprint'])
             || isset($credentials['pwd'])
             || (int) $credentials['verified_at'] < time() - $this->twoFactorPendingLoginLifetime
         ) {
@@ -417,8 +429,16 @@ class SecurityController extends Controller
         $userModel = $this->getClassMap()->get(User::class);
         /** @var User|null $user */
         $user = $userModel::findOne(['id' => $credentials['user_id']]);
+        if ($user === null
+            || !$user->auth_tf_enabled
+            || !hash_equals($this->passwordFingerprint($user), (string) $credentials['password_fingerprint'])
+        ) {
+            $session->remove(self::PENDING_TWO_FACTOR_LOGIN);
 
-        return $user !== null && $user->auth_tf_enabled ? $user : null;
+            return null;
+        }
+
+        return $user;
     }
 
     /**
