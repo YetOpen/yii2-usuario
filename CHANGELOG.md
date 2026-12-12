@@ -2,6 +2,10 @@
 
 ## dev
 
+## 1.7.2 Dec 12th, 2026
+
+**Upgrading**: no migrations.
+
 - Fix: Italian translation of "Rule" ("Regola", was "ruolo"), from upstream 2amigos/yii2-usuario#584
 
 ## 1.7.1 Dec 2nd, 2026
