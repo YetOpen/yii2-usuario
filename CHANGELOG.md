@@ -2,6 +2,8 @@
 
 ## dev
 
+- Fix: Italian translation of "Rule" ("Regola", was "ruolo"), from upstream 2amigos/yii2-usuario#584
+
 ## 1.7.1 Dec 2nd, 2026
 
 **Upgrading**: no migrations. A user caught between the password step and the 2FA code
