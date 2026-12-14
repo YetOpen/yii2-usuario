@@ -2,6 +2,10 @@
 
 ## dev
 
+## 1.7.3 Dec 14th, 2026
+
+**Upgrading**: no migrations.
+
 - Fix: at the web login's code step (`security/confirm`) a wrong code was counted twice, once by the field's AJAX validation and once by the submit, so the lockout came after about half of `twoFactorAuthenticationMaxAttempts`. The AJAX validation no longer checks the code (it would reveal whether a code is right without using an attempt): the code is checked, and counted, only when the form is submitted
 
 ## 1.7.2 Dec 12th, 2026
