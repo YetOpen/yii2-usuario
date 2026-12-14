@@ -220,18 +220,36 @@ class TwoFactorCodeStepCest
         $I->assertTrue(Yii::$app->user->getIsGuest());
     }
 
-    public function testAjaxValidationCountsAsAnAttempt(FunctionalTester $I)
+    public function testAjaxValidationDoesNotCheckTheCode(FunctionalTester $I)
     {
         $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
 
         $this->submitCredentials($I, $user->email);
         $code = $this->grabLastEmailedCode($I);
-        for ($i = 0; $i < 5; $i++) {
-            $I->sendAjaxPostRequest(Url::to(['/user/security/confirm']), ['LoginForm' => ['twoFactorAuthenticationCode' => $this->wrongCode($code)]]);
-        }
-        $I->sendAjaxPostRequest(Url::to(['/user/security/confirm']), ['LoginForm' => ['twoFactorAuthenticationCode' => $code]]);
 
-        $I->assertStringContainsString('Too many wrong codes', $I->grabPageSource());
+        $I->amGoingTo('validate wrong codes via ajax, more times than the attempts allowed');
+        for ($i = 0; $i < 6; $i++) {
+            $I->sendAjaxPostRequest(Url::to(['/user/security/confirm']), ['LoginForm' => ['twoFactorAuthenticationCode' => $this->wrongCode($code)]]);
+            $I->expectTo('learn nothing about the code: no error');
+            $I->assertSame([], json_decode($I->grabPageSource(), true));
+        }
+        $I->expectTo('see that the ajax checks used up no attempt');
+        $I->seeRecord(User::class, ['id' => $user->id, 'auth_tf_failed_attempts' => 0]);
+        $I->assertTrue(Yii::$app->user->getIsGuest());
+    }
+
+    public function testEachSubmittedWrongCodeCountsOnce(FunctionalTester $I)
+    {
+        $user = $this->enableEmailTwoFactor($I->grabFixture('user', 'user'));
+
+        $this->submitCredentials($I, $user->email);
+        $code = $this->grabLastEmailedCode($I);
+        $I->submitForm('#LoginForm', ['LoginForm[twoFactorAuthenticationCode]' => $this->wrongCode($code)]);
+        $I->seeRecord(User::class, ['id' => $user->id, 'auth_tf_failed_attempts' => 1]);
+
+        $I->amGoingTo('validate the same wrong code via ajax, as the form does while the user types');
+        $I->sendAjaxPostRequest(Url::to(['/user/security/confirm']), ['LoginForm' => ['twoFactorAuthenticationCode' => $this->wrongCode($code)]]);
+        $I->seeRecord(User::class, ['id' => $user->id, 'auth_tf_failed_attempts' => 1]);
     }
 
     public function testLockIsKeptOnTheUserNotInTheSession(FunctionalTester $I)

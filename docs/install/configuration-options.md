@@ -35,7 +35,8 @@ a bigger period so to avoid out of sync issues.
 How many wrong two factor authentication codes a user can enter, at the web login's code step or through the API
 `verify` endpoint, before the code step is locked for that user. The count is kept on the user record (columns
 `auth_tf_failed_attempts` and `auth_tf_last_failed_at`, added by migration `m000000_000012`), so a new session does
-not reset it. Set it to `0` to disable the limit.
+not reset it. Set it to `0` to disable the limit. Each submitted code counts once: the code step's AJAX validation
+does not check the code, so it neither reveals whether a code is right nor uses up an attempt.
 
 #### twoFactorAuthenticationLockoutTime (type: `integer`, default: `300`)
 

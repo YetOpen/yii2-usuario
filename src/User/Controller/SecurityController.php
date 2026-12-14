@@ -253,7 +253,10 @@ class SecurityController extends Controller
         if (Yii::$app->request->isAjax && $form->load(Yii::$app->request->post())) {
             Yii::$app->response->format = Response::FORMAT_JSON;
 
-            return ActiveForm::validate($form);
+            // The code is checked only when the form is submitted. Checking it here too counted every wrong code
+            // twice (the field's AJAX validation, then the submit), so the lockout came after half the attempts;
+            // an AJAX check that did not count would let anyone try codes without limit.
+            return ActiveForm::validate($form, array_diff($form->activeAttributes(), ['twoFactorAuthenticationCode']));
         }
 
         if ($form->load(Yii::$app->request->post())) {
