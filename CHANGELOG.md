@@ -2,6 +2,8 @@
 
 ## dev
 
+## 1.8.0 Dec 17th, 2026
+
 **Upgrading**: no migrations. Every new option is off by default.
 
 - New: `Microsoft365` property `tenant`: the authorization and token URLs of that tenant (single-tenant apps), and the ID token must belong to that tenant and app (`tid`, `aud`)
