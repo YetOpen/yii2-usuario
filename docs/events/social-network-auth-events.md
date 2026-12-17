@@ -12,6 +12,31 @@ On Controllers
     - **SocialNetworkAuthEvent::EVENT_AFTER_CONNECT**: Occurs after a user's social network has been connected
     - **SocialNetworkAuthEvent::EVENT_BEFORE_AUTHENTICATE**: Occurs before a user is authenticated via social network
     - **SocialNetworkAuthEvent::EVENT_AFTER_AUTHENTICATE**: Occurs after a a user is authenticated via social network
+    - **SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER**: Occurs after a user has been created from its groups
+      (module option `socialNetworkCreateByGroup`); `$event->getAccount()->user` is the new user
+    - **SocialNetworkAuthEvent::EVENT_AFTER_ROLE_SYNC**: Occurs after the roles of a user have been aligned with its
+      groups (module option `socialNetworkGroupRoles`), also when nothing changed; `$event->rolesBefore` and
+      `$event->rolesAfter` hold the sorted role names
+
+Refusing a social network login
+-------------------------------
+
+A handler of `EVENT_BEFORE_AUTHENTICATE`, `EVENT_AFTER_CREATE_USER` or `EVENT_AFTER_ROLE_SYNC` can refuse the login
+by setting `$event->isValid = false` (and its own flash message). These events run inside one database transaction
+with the linking of the account, the creation of the user and the role alignment: a refused login rolls all of them
+back and the user lands on the login page. For example, to let in only users that still have a role:
+
+```php
+Event::on(
+    SecurityController::class,
+    SocialNetworkAuthEvent::EVENT_AFTER_ROLE_SYNC,
+    function (SocialNetworkAuthEvent $event) {
+        if ($event->rolesAfter === []) {
+            Yii::$app->session->setFlash('danger', 'You no longer have access to this application.');
+            $event->isValid = false;
+        }
+    });
+```
 
 
 How to Work With Social Network Auth Events
