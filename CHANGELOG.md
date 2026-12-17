@@ -2,6 +2,14 @@
 
 ## dev
 
+**Upgrading**: no migrations. Every new option is off by default.
+
+- New: `Microsoft365` property `tenant`: the authorization and token URLs of that tenant (single-tenant apps), and the ID token must belong to that tenant and app (`tid`, `aud`)
+- New: `Microsoft365::getGroups()` (interface `AuthClientGroupsInterface`): the `groups` claim of the ID token, `null` on overage
+- Fix: `Microsoft365::getEmail()` falls back to `userPrincipalName` when `mail` is empty (was an undefined index)
+- New: module options `socialNetworkLinkByEmail`, `socialNetworkGroupRoles` (roles aligned with the identity provider's groups at every social login) and `socialNetworkCreateByGroup` (users created from their groups)
+- New: `SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER`, `EVENT_AFTER_ROLE_SYNC` and `$isValid`, to refuse a social login; linking, creation and role alignment run in one transaction, rolled back on refusal
+
 ## 1.7.3 Dec 14th, 2026
 
 **Upgrading**: no migrations.

@@ -134,6 +134,30 @@ class Module extends BaseModule
      */
     public $enableSocialNetworkRegistration = true;
     /**
+     * @var bool whether a social network account not linked yet is linked at login to the existing user with the
+     *           same e-mail even when {@see $enableSocialNetworkRegistration} is false (with registration enabled
+     *           this always happens). Enable it only with providers whose e-mail addresses are verified and belong
+     *           to your organization (e.g. a single-tenant Microsoft365 client).
+     */
+    public $socialNetworkLinkByEmail = false;
+    /**
+     * @var array roles granted from the identity provider's groups, by auth client id, then group id:
+     *            `['microsoft365' => ['<group id>' => ['admin'], '<other group id>' => ['editor']]]`.
+     *            For a client listed here, which must implement {@see \Da\User\Contracts\AuthClientGroupsInterface},
+     *            every login aligns the user's roles named in its map with the groups (granted when in a mapped
+     *            group, revoked otherwise); other roles are left alone. A login whose groups cannot be read is
+     *            refused. Event {@see \Da\User\Event\SocialNetworkAuthEvent::EVENT_AFTER_ROLE_SYNC}.
+     */
+    public $socialNetworkGroupRoles = [];
+    /**
+     * @var bool whether a user unknown at social login (no linked account, no user with that e-mail) is created
+     *           when its groups map to at least one role in {@see $socialNetworkGroupRoles}, even when
+     *           {@see $enableSocialNetworkRegistration} is false. The user gets the e-mail as username and e-mail,
+     *           a random password, is confirmed, and no mail is sent. Event
+     *           {@see \Da\User\Event\SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER}.
+     */
+    public $socialNetworkCreateByGroup = false;
+    /**
      * @var bool whether to send a welcome mail after the registration process for social network
      */
     public $sendWelcomeMailAfterSocialNetworkRegistration = true;

@@ -161,6 +161,40 @@ register by throwing a `NotFoundHttpException` if the `RegistrationController::a
 Setting this attribute allows the registration process via social networks. If you set it to `false`, the module won't allow users to
 register.
 
+#### socialNetworkLinkByEmail (type: `boolean`, default: `false`)
+
+If `true`, a social network account that is not linked to a user yet is linked at login to the existing user with
+the same e-mail even when `enableSocialNetworkRegistration` is `false` (with registration enabled this already
+happens). Enable it only with providers whose e-mail addresses are verified and belong to your organization, e.g. a
+single-tenant `Microsoft365` client.
+
+#### socialNetworkGroupRoles (type: `array`, default: `[]`)
+
+Roles granted from the identity provider's groups, by auth client id and then group id:
+
+```php
+'socialNetworkGroupRoles' => [
+    'microsoft365' => [
+        '<admins group object id>' => ['admin', 'editor'],
+        '<editors group object id>' => ['editor'],
+    ],
+],
+```
+
+For a client listed here, which must implement `Da\User\Contracts\AuthClientGroupsInterface` (`Microsoft365` does),
+every login aligns the roles named in its map with the user's groups: a role is granted when the user is in a group
+mapped to it and revoked otherwise. Roles not named in the map are left alone, so roles given by hand in the
+application keep working. The roles must exist. A login whose groups cannot be read (`getGroups()` returns `null`)
+is refused. Handlers of `SocialNetworkAuthEvent::EVENT_AFTER_ROLE_SYNC` see the roles before and after, and can
+refuse the login (see [Social Network Auth Events](../events/social-network-auth-events.md)).
+
+#### socialNetworkCreateByGroup (type: `boolean`, default: `false`)
+
+If `true`, a user unknown at social login (no linked account, no user with the same e-mail) is created when its
+groups map to at least one role in `socialNetworkGroupRoles`, even when `enableSocialNetworkRegistration` is `false`.
+The new user has the e-mail as username and e-mail, a random password, is confirmed, and no mail is sent; then it
+gets its roles as above. `SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER` lets the application add its own data.
+
 #### sendWelcomeMailAfterSocialNetworkRegistration (type: `boolean`, default: `true`)
 
 Setting this attribute controls wether a confirmation mail should be send or not.

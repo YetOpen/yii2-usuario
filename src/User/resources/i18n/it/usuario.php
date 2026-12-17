@@ -280,6 +280,7 @@ return [
     'Unable to disable Two factor authentication.' => 'Impossibile disabilitare l\'autenticazione a due fattori.',
     'Unable to remove authorization item.' => 'Impossibile eliminare l\'elemento di autorizzazione.',
     'Unable to send confirmation link' => 'Impossibile inviare il link di conferma',
+    'Unable to read your groups. Please try again or contact the administrator.' => 'Impossibile leggere i tuoi gruppi. Riprova o contatta l\'amministratore.',
     'Unable to send recovery message to the user' => 'Impossibile inviare il messaggio di recupero password all\'utente',
     'Unable to update authorization item.' => 'Impossibile modificare l\'elemento di autorizzazione.',
     'Unable to update authorization rule.' => 'Impossibile aggiornare regola di autorizzazione.',
