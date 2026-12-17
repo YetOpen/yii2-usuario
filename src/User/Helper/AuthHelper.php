@@ -12,6 +12,7 @@
 namespace Da\User\Helper;
 
 use Da\User\Model\AbstractAuthItem;
+use Da\User\Model\User;
 use Da\User\Module;
 use Da\User\Traits\AuthManagerAwareTrait;
 use Yii;
@@ -57,6 +58,27 @@ class AuthHelper
             : false;
 
         return $hasAdministratorPermissionName || in_array($username, $module->administrators, false);
+    }
+
+    /**
+     * Whether the given user is an administrator, whoever is signed in. {@see isAdmin()} checks
+     * the administrator permission of the **signed-in** user instead, so it cannot answer for
+     * somebody else.
+     *
+     * @param User $user
+     *
+     * @return bool
+     */
+    public function isAdministrator(User $user)
+    {
+        /** @var Module $module */
+        $module = Yii::$app->getModule('user');
+        if (in_array($user->username, $module->administrators, false)) {
+            return true;
+        }
+
+        return $this->getAuthManager() && $module->administratorPermissionName
+            && $this->getAuthManager()->checkAccess($user->id, $module->administratorPermissionName);
     }
 
     /**

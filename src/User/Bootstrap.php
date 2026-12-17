@@ -114,6 +114,7 @@ class Bootstrap implements BootstrapInterface
             $di->set(Service\AuthItemEditionService::class);
             $di->set(Service\UpdateAuthAssignmentsService::class);
             $di->set(Service\SwitchIdentityService::class);
+            $di->set(Service\ImpersonationService::class);
             $di->set(Service\TwoFactorQrCodeUriGeneratorService::class);
 
             // email change strategy
@@ -431,6 +432,7 @@ class Bootstrap implements BootstrapInterface
                 'AuthItemEditionService',
                 'AuthRuleEditionService',
                 'EmailChangeService',
+                'ImpersonationService',
                 'MailService',
                 'PasswordExpireService',
                 'PasswordRecoveryService',

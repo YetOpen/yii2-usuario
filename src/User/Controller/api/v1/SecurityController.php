@@ -12,9 +12,13 @@
 namespace Da\User\Controller\api\v1;
 
 use Da\User\Event\FormEvent;
+use Da\User\Event\UserEvent;
 use Da\User\Factory\MailFactory;
 use Da\User\Form\LoginForm;
 use Da\User\Model\AuthTfRecoveryCode;
+use Da\User\Model\User;
+use Da\User\Query\UserQuery;
+use Da\User\Service\ImpersonationService;
 use Da\User\Service\TwoFactorAttemptLimiter;
 use Da\User\Service\TwoFactorDisableService;
 use Da\User\Traits\ContainerAwareTrait;
@@ -22,7 +26,10 @@ use Da\User\Traits\ModuleAwareTrait;
 use Yii;
 use yii\filters\auth\CompositeAuth;
 use yii\rest\Controller;
+use yii\web\BadRequestHttpException;
 use yii\web\Cookie;
+use yii\web\ForbiddenHttpException;
+use yii\web\NotFoundHttpException;
 use yii\web\TooManyRequestsHttpException;
 use yii\web\UnauthorizedHttpException;
 
@@ -248,6 +255,95 @@ class SecurityController extends Controller
             'success' => true,
             'message' => Yii::t('usuario', 'Two factor authentication has been disabled. Please login again.'),
         ];
+    }
+
+    /**
+     * Gives an administrator the access token to act as another user (body: `user_id`).
+     *
+     * The token is only returned, never set as a cookie: replacing the administrator's own one, and
+     * keeping it to come back, is up to the client.
+     *
+     * A handler of `UserEvent::EVENT_BEFORE_SWITCH_IDENTITY` can refuse by throwing. In both events
+     * `$event->user` is the impersonated user, and the signed-in user is the administrator.
+     *
+     * @throws BadRequestHttpException   without a `user_id`, or when it is the caller's own
+     * @throws ForbiddenHttpException    when the caller may not impersonate that user
+     * @throws NotFoundHttpException     when there is no such user
+     * @throws UnauthorizedHttpException
+     * @return array
+     */
+    public function actionImpersonate()
+    {
+        $impersonator = $this->requireIdentity();
+        /** @var ImpersonationService $service */
+        $service = $this->make(ImpersonationService::class);
+        // Before looking the user up: anyone else must not learn which ids exist.
+        $service->ensureAdministrator($impersonator);
+
+        $userId = Yii::$app->getRequest()->getBodyParam('user_id');
+        if (!is_scalar($userId) || !ctype_digit((string)$userId)) {
+            throw new BadRequestHttpException('user_id is required');
+        }
+        /** @var User|null $user */
+        $user = $this->make(UserQuery::class)->whereId((int)$userId)->one();
+        if ($user === null) {
+            throw new NotFoundHttpException(Yii::t('usuario', 'User not found.'));
+        }
+        $service->ensureAllowed($impersonator, $user);
+
+        /** @var UserEvent $event */
+        $event = $this->make(UserEvent::class, [$user]);
+        $this->trigger(UserEvent::EVENT_BEFORE_SWITCH_IDENTITY, $event);
+        $token = $service->start($impersonator, $user);
+        $this->trigger(UserEvent::EVENT_AFTER_SWITCH_IDENTITY, $event);
+
+        return ['token' => $token];
+    }
+
+    /**
+     * Records that the administrator stopped acting as another user. Called with the
+     * administrator's own token, which the client has put back.
+     *
+     * @throws ForbiddenHttpException
+     * @throws UnauthorizedHttpException
+     * @return array
+     */
+    public function actionEndImpersonation()
+    {
+        $impersonator = $this->requireIdentity();
+        /** @var ImpersonationService $service */
+        $service = $this->make(ImpersonationService::class);
+        $service->ensureAdministrator($impersonator);
+
+        return ['ended' => $service->end($impersonator)];
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function verbs()
+    {
+        return array_merge(parent::verbs(), [
+            'impersonate' => ['POST'],
+            'end-impersonation' => ['POST'],
+        ]);
+    }
+
+    /**
+     * The signed-in user. Checked here too because the `CompositeAuth` above lets everyone in when
+     * the application configures no authentication method for it.
+     *
+     * @throws UnauthorizedHttpException
+     * @return User
+     */
+    protected function requireIdentity()
+    {
+        $identity = Yii::$app->getUser()->getIdentity();
+        if (!$identity instanceof User) {
+            throw new UnauthorizedHttpException('Your request was made with invalid credentials.');
+        }
+
+        return $identity;
     }
 
     /**

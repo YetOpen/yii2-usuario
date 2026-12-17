@@ -184,7 +184,7 @@ is unchanged. Only `security/login` is affected; the message is shown only when 
 
 #### enableSwitchIdentities (type: `boolean`, default: `true`)
 
-If `true` allows switching identities for the admin user.
+If `true` allows switching identities for the admin user, from the web pages and through the REST API.
 
 #### generatePasswords (type: `boolean`, default: `true`)
 

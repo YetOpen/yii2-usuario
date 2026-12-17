@@ -19,6 +19,7 @@
  */
 return [
     '(not set)' => '(non impostato)',
+    'A blocked user cannot be impersonated.' => 'Non puoi impersonare un utente bloccato.',
     'A code has been sent to your email' => 'È stato inviato un codice al tuo indirizzo email',
     'A code has been sent to your phone' => 'È stato inviato un codice al tuo telefono',
     'A confirmation message has been sent to your new email address' => 'È stato inviato un messaggio di conferma al tuo nuovo indirizzo email',
@@ -33,6 +34,7 @@ return [
     'Account' => 'Account',
     'Active' => 'Attivo',
     'Already registered? Sign in!' => 'Già registrato? Accedi!',
+    'An administrator cannot be impersonated.' => 'Non puoi impersonare un amministratore.',
     'An email with instructions to create a new password has been sent to {email} if it is associated with an {appName} account. Your existing password has not been changed.' => 'Una mail con le istruzioni per creare una nuova password è stata inviata all\'indirizzo {email} se associato a un account {appName}. La tua password non è ancora stata cambiata.',
     'An error occurred processing your request' => 'Si è verificato un errore durante l\'elaborazione della richiesta',
     'Application not configured for two factor authentication.' => 'Autenticazione a due fattori (2FA) non abilitata per l\'applicazione',
@@ -323,6 +325,7 @@ return [
     'You can assign multiple roles or permissions to user by using the form below' => 'Puoi assegnare più permessi o ruoli all\'utente usando il form sotto',
     'You can connect multiple accounts to be able to log in using them' => 'Puoi collegare account esterni e fare login con quelli',
     'You cannot block your own account.' => 'Non puoi bloccare il tuo stesso account.',
+    'You cannot impersonate yourself.' => 'Non puoi impersonare te stesso.',
     'You cannot remove your own account' => 'Non puoi eliminare il tuo account',
     'You cannot remove your own account.' => 'Non puoi eliminare il tuo stesso account.',
     'You need to confirm your email address' => 'Devi confermare il tuo indirizzo email',

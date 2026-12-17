@@ -153,7 +153,7 @@ class Module extends BaseModule
      */
     public $redirectLoginOnInvalidCsrfToken = false;
     /**
-     * @var bool whether to be able to, as an admin, impersonate other users
+     * @var bool whether to be able to, as an admin, impersonate other users (from the web and through the REST API)
      */
     public $enableSwitchIdentities = true;
     /**
@@ -330,6 +330,8 @@ class Module extends BaseModule
         'POST recovery/request' => 'recovery/request',
         'GET recovery/reset' => 'recovery/reset',
         'POST recovery/reset' => 'recovery/reset',
+        'POST security/impersonate' => 'security/impersonate',
+        'POST security/end-impersonation' => 'security/end-impersonation',
     ];
 
     /**

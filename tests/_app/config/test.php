@@ -18,6 +18,7 @@ return [
         'user' => [
             'class' => 'Da\User\Module',
             'administrators' => ['user'],
+            'classMap' => ['User' => \tests\_fixtures\ApiUser::class],
         ],
     ],
     'components' => [
