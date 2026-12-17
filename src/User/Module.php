@@ -147,7 +147,14 @@ class Module extends BaseModule
      */
     public $enableFlashMessages = true;
     /**
-     * @var bool whether to be able to, as an admin, impersonate other users
+     * @var bool whether a login form submitted with an invalid CSRF token (typically a login page left open
+     *           until the browser lost the CSRF cookie) redirects to a fresh login page, with a flash message,
+     *           instead of answering "400 Unable to verify your data submission". The submitted credentials
+     *           are discarded either way.
+     */
+    public $redirectLoginOnInvalidCsrfToken = false;
+    /**
+     * @var bool whether to be able to, as an admin, impersonate other users (from the web and through the REST API)
      */
     public $enableSwitchIdentities = true;
     /**
@@ -324,6 +331,8 @@ class Module extends BaseModule
         'POST recovery/request' => 'recovery/request',
         'GET recovery/reset' => 'recovery/reset',
         'POST recovery/reset' => 'recovery/reset',
+        'POST security/impersonate' => 'security/impersonate',
+        'POST security/end-impersonation' => 'security/end-impersonation',
     ];
 
     /**

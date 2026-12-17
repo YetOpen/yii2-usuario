@@ -59,6 +59,12 @@ class LoginForm extends Model
      * @var SecurityHelper
      */
     protected $securityHelper;
+    /**
+     * @var bool whether the password of the user set with {@see setUser()} was already verified, at the first step
+     * of a two factor login: the password is then neither required nor checked again, and the user is not looked
+     * up again from `login`. Set by the caller only, never loaded from the request.
+     */
+    protected $passwordVerified = false;
 
     /**
      * @param UserQuery      $query
@@ -89,9 +95,10 @@ class LoginForm extends Model
      * {@inheritdoc}
      *
      * In the `2fa` scenario (the code step of the login) only the code comes from the
-     * request: login and password are the ones already checked at the first step, set by
-     * the caller from the session, and must not be replaceable by the posted data. They
-     * stay active, so they are still validated.
+     * request: the user is the one whose password was already checked at the first step,
+     * set by the caller from the session ({@see setUser()} + {@see setPasswordVerified()}),
+     * and must not be replaceable by the posted data. Login and password stay active, so a
+     * caller that sets them instead still gets them validated.
      */
     public function scenarios()
     {
@@ -108,12 +115,25 @@ class LoginForm extends Model
      */
     public function rules()
     {
+        $passwordToCheck = function () {
+            return !$this->passwordVerified;
+        };
+
         return [
-            'requiredFields' => [['login', 'password'], 'required'],
+            'requiredFields' => [['login', 'password'], 'required', 'when' => $passwordToCheck],
             'requiredFieldsTwoFactor' => [
                 ['login', 'password', 'twoFactorAuthenticationCode'],
                 'required',
-                'on' => '2fa'
+                'on' => '2fa',
+                'when' => $passwordToCheck,
+            ],
+            'requiredCodeTwoFactor' => [
+                'twoFactorAuthenticationCode',
+                'required',
+                'on' => '2fa',
+                'when' => function () {
+                    return $this->passwordVerified;
+                },
             ],
             'loginTrim' => ['login', 'trim'],
             'twoFactorAuthenticationCodeTrim' => ['twoFactorAuthenticationCode', 'trim'],
@@ -126,6 +146,7 @@ class LoginForm extends Model
                         $this->addError($attribute, Yii::t('usuario', 'Invalid login or password'));
                     }
                 },
+                'when' => $passwordToCheck,
             ],
             'twoFactorAuthenticationCodeValidate' => [
                 'twoFactorAuthenticationCode',
@@ -201,7 +222,11 @@ class LoginForm extends Model
     public function beforeValidate()
     {
         if (parent::beforeValidate()) {
-            $this->user = $this->query->whereUsernameOrEmail(trim($this->login))->one();
+            // With a verified password the user is the one set by the caller, never one looked up from `login`:
+            // without it the validation fails (no user), it never falls back to a lookup without a password check
+            if (!$this->passwordVerified) {
+                $this->user = $this->query->whereUsernameOrEmail(trim((string) $this->login))->one();
+            }
 
             return true;
         }
@@ -224,5 +249,24 @@ class LoginForm extends Model
     public function setUser(IdentityInterface $user)
     {
         return $this->user = $user;
+    }
+
+    /**
+     * Marks the password of the user set with {@see setUser()} as already verified: used at the code step of a two
+     * factor login, so that the password checked at the first step never has to be kept to be checked again.
+     *
+     * @param bool $verified
+     */
+    public function setPasswordVerified($verified)
+    {
+        $this->passwordVerified = (bool) $verified;
+    }
+
+    /**
+     * @return bool
+     */
+    public function getPasswordVerified()
+    {
+        return $this->passwordVerified;
     }
 }

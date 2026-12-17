@@ -35,7 +35,8 @@ a bigger period so to avoid out of sync issues.
 How many wrong two factor authentication codes a user can enter, at the web login's code step or through the API
 `verify` endpoint, before the code step is locked for that user. The count is kept on the user record (columns
 `auth_tf_failed_attempts` and `auth_tf_last_failed_at`, added by migration `m000000_000012`), so a new session does
-not reset it. Set it to `0` to disable the limit.
+not reset it. Set it to `0` to disable the limit. Each submitted code counts once: the code step's AJAX validation
+does not check the code, so it neither reveals whether a code is right nor uses up an attempt.
 
 #### twoFactorAuthenticationLockoutTime (type: `integer`, default: `300`)
 
@@ -173,9 +174,17 @@ registration process.
 
 If `true` views will display flash messages. Disable this if you want to handle messages display in your views.
 
+#### redirectLoginOnInvalidCsrfToken (type: `boolean`, default: `false`)
+
+If `true`, a login form submitted with an invalid CSRF token redirects to a fresh login page with a warning flash
+message ("The login page had expired. Please enter your credentials again."), instead of answering
+`400 Unable to verify your data submission`. It happens when the login page stays open until the browser no longer
+has the CSRF cookie. The submitted credentials are discarded and never checked, so the CSRF protection of the login
+is unchanged. Only `security/login` is affected; the message is shown only when `enableFlashMessages` is `true`.
+
 #### enableSwitchIdentities (type: `boolean`, default: `true`)
 
-If `true` allows switching identities for the admin user.
+If `true` allows switching identities for the admin user, from the web pages and through the REST API.
 
 #### generatePasswords (type: `boolean`, default: `true`)
 

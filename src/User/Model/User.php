@@ -150,6 +150,20 @@ class User extends ActiveRecord implements IdentityInterface
     }
 
     /**
+     * The access token an administrator receives to act as this user
+     * ({@see \Da\User\Service\ImpersonationService}). Override it to issue a token that expires
+     * sooner than a login's, or that names the administrator.
+     *
+     * @param User $impersonator the administrator who will use it
+     *
+     * @throws NotSupportedException
+     */
+    public function getImpersonationToken(User $impersonator)
+    {
+        return $this->getAccessToken();
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function beforeSave($insert)

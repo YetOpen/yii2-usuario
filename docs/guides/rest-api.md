@@ -30,6 +30,46 @@ The token is retrieved via the User's `getAccessToken()` method (see below for i
     - Authentication behaviors: Uses `CompositeAuth` for other actions, but `login` is exempt.
     - Ensure your application routes are configured to handle the /`user/api/v1/security/*` path.
 
+### Impersonation Endpoints
+
+An administrator can act as another user, e.g. to see what they see. This is the REST counterpart of
+[switching identities](how-to-switch-identities.md): instead of swapping the web session, it hands out an access
+token of that user.
+
+- **Start**: POST `/user/api/v1/security/impersonate`, body `user_id`, with the administrator's own token. Returns
+  `{"token": "..."}`.
+    - `400`: `user_id` missing, or the administrator's own.
+    - `401`: not authenticated.
+    - `403`: the caller is not an administrator (or is blocked), `enableSwitchIdentities` is off, or the user is blocked or an
+      administrator too.
+    - `404`: no such user (told to administrators only).
+- **End**: POST `/user/api/v1/security/end-impersonation`, with the administrator's own token. Returns
+  `{"ended": 1}`, how many impersonations were still open.
+
+Good to know:
+
+- Both endpoints accept an access token only, never the web session cookie. They authenticate with
+  `yii\filters\auth\CompositeAuth`, whose methods the application sets in its container; until it does, they answer
+  `401`:
+```php
+'container' => [
+    'definitions' => [
+        \yii\filters\auth\CompositeAuth::class => [
+            'authMethods' => [\yii\filters\auth\HttpBearerAuth::class],
+        ],
+    ],
+],
+```
+- The token is only returned in the body, never set as a cookie. The client uses it in place of the administrator's
+  own, which it keeps to come back.
+- Ending does **not** revoke the token: it stays valid until it expires. Give it a short life by overriding
+  `getImpersonationToken()` (see below).
+- Every impersonation is recorded in `{{%impersonation_log}}` (administrator, user, IP address, user agent, start and
+  end), which needs the module's migrations. One that cannot be recorded does not start. `ended_at` stays empty when
+  it was abandoned, e.g. by closing the browser. Switching identities from the web pages is not recorded there.
+- `UserEvent::EVENT_BEFORE_SWITCH_IDENTITY` (throw to refuse) and `EVENT_AFTER_SWITCH_IDENTITY` are triggered on the
+  controller, with the impersonated user as `$event->user`.
+
 ## User Model Updates
 
 The `Da\User\Model\User` model now includes a new method for access token handling, primarily for API integrations.
@@ -47,10 +87,16 @@ public function getAccessToken()
 ```
 - **Usage**: Called after successful login in the REST API to include the token in the response. Customize it to fit your authentication system (e.g., integrating with JWT or OAuth).
 
+### getImpersonationToken()
+- **Signature**: `public function getImpersonationToken(User $impersonator)`
+- **Description**: The token an administrator receives to act as this user. By default it is `getAccessToken()`, so it
+  lasts as long as a login. Override it to issue a shorter-lived one.
+
 ## Configuration Notes
 To use the REST API:
 - Ensure the module is configured in your `config.php` as usual: `'modules' => ['user' => ['class' => Da\User\Module::class]]`.
 - No additional configuration is required for the basic login endpoint, but you may need to set up CORS or API-specific auth filters in your application.
+- The RBAC endpoints (`api/v1/AuthController`) and the deprecated `rest/v1/SecurityController` authenticate with `sizeg\jwt\JwtHttpBearerAuth`. Its package is not installed with yii2-usuario: require it (`composer require sizeg/yii2-jwt:^2.0`) and configure its `jwt` application component, e.g. `'jwt' => ['class' => \sizeg\jwt\Jwt::class, 'key' => '<your secret key>']`. Without it, these endpoints fail with a class-not-found error.
 - Events: The login process triggers standard FormEvent events, allowing custom logic before/after login.
 
 For more on events or extending the module, refer to the Events section.

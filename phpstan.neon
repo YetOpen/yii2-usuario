@@ -6,3 +6,11 @@ parameters:
         - 'src/resources/i18n/*'
     bootstrapFiles:
         - stan_autoload.php
+    ignoreErrors:
+        -
+            # Optional dependency (sizeg/yii2-jwt), not installed here: these REST controllers only
+            # reference the class name, which the application must provide to use them
+            message: '#^Class sizeg\\jwt\\JwtHttpBearerAuth not found\.$#'
+            paths:
+                - src/User/Controller/api/v1/AuthController.php
+                - src/User/Controller/rest/v1/SecurityController.php

@@ -10,6 +10,8 @@ its actions column. Once, clicked, it will call the **/user/admin/switch-identit
 redirect you to the index page (`goHome()`) and is there where you will have to take the correspondent actions to 
 display the views appropriated for that user. 
  
+Clients that use the REST API have their own endpoint: see the [REST API guide](rest-api.md#impersonation-endpoints).
+
 How to rollback to admin user
 -----------------------------
 The way to do it is by calling that action again. The link to do that could be written like this: 

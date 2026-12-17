@@ -2,7 +2,33 @@
 
 ## dev
 
+**Upgrading**: one migration, `m000000_000014_create_impersonation_log_table`; until it runs, `security/impersonate` answers with an error and nothing else changes. With `enableSwitchIdentities` on (the default), administrators can impersonate through the REST API too.
+
 - New: `Profile::$phone`, the user's mobile number in international format (`profile.phone`, indexed, migration `m000000_000013`): set by an administrator only (`Profile::SCENARIO_ADMIN`, the admin profile form), never mass-assignable from the user's own settings, since an application may identify a user by it (mp1509)
+- New: REST impersonation (`api/v1/SecurityController`): `POST security/impersonate` gives an administrator the access token to act as another user (never as another administrator, nor as a blocked user), `POST security/end-impersonation` records that they stopped. Each one is recorded in `{{%impersonation_log}}`. `User::getImpersonationToken()` can be overridden to issue a shorter-lived token
+- New: `AuthHelper::isAdministrator(User $user)` tells whether the given user is an administrator; `isAdmin()` checks the administrator permission of the signed-in user
+
+## 1.7.3 Dec 14th, 2026
+
+**Upgrading**: no migrations.
+
+- Fix: at the web login's code step (`security/confirm`) a wrong code was counted twice, once by the field's AJAX validation and once by the submit, so the lockout came after about half of `twoFactorAuthenticationMaxAttempts`. The AJAX validation no longer checks the code (it would reveal whether a code is right without using an attempt): the code is checked, and counted, only when the form is submitted
+
+## 1.7.2 Dec 12th, 2026
+
+**Upgrading**: no migrations.
+
+- Fix: Italian translation of "Rule" ("Regola", was "ruolo"), from upstream 2amigos/yii2-usuario#584
+
+## 1.7.1 Dec 2nd, 2026
+
+**Upgrading**: no migrations. A user caught between the password step and the 2FA code
+step of the web login during the upgrade has to enter the password again.
+
+- Fix: the web login no longer keeps the plaintext password in the session between the password step and the 2FA code step. The pending login (`SecurityController::PENDING_TWO_FACTOR_LOGIN`, still the `credentials` session key) now holds `login`, `user_id`, `verified_at` and `rememberMe`; `security/confirm` validates only the code, for that user (`LoginForm::setPasswordVerified()`), and both `confirm` and `recovery-code` refuse a pending login older than `SecurityController::$twoFactorPendingLoginLifetime` (default 600 seconds) or whose password changed in between (an HMAC of the password hash, keyed with the auth key, is stored instead of the password). A pending login stored by an older release (with the password) is discarded, so a user caught between the two steps during the upgrade enters the password again
+- Fix: the test suite and the GitHub workflow work again on every PHP version of the matrix (7.4 to 8.4): no `config.platform` pin and no `roave/security-advisories` in `require-dev` (it refused every PHP release with open advisories, so `composer install` always failed), Codeception 5 suite keys (`actor`, `paths.output`), `imagick` in the workflow, a vendor cache per PHP version, phpstan without errors (unused `MailAwareTrait` removed from `UserConfirmationService`, optional `sizeg/yii2-jwt` class ignored)
+- New: `Module::$redirectLoginOnInvalidCsrfToken` (default `false`): a login form submitted with an invalid CSRF token (a login page left open until the browser lost the CSRF cookie) redirects to a fresh login page with a warning flash message instead of answering `400 Unable to verify your data submission`; the submitted credentials are never checked
+- Fix: `sizeg/yii2-jwt` is listed in `suggest`: `api/v1/AuthController` and the deprecated `rest/v1/SecurityController` authenticate with its `JwtHttpBearerAuth`, but the package was not declared anywhere; the REST API guide explains how to install and configure it
 
 ## 1.7.0 Nov 23rd, 2026
 

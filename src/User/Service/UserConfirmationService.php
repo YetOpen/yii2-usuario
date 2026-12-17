@@ -14,11 +14,11 @@ namespace Da\User\Service;
 use Da\User\Contracts\ServiceInterface;
 use Da\User\Event\UserEvent;
 use Da\User\Model\User;
-use Da\User\Traits\MailAwareTrait;
+use Da\User\Traits\ContainerAwareTrait;
 
 class UserConfirmationService implements ServiceInterface
 {
-    use MailAwareTrait;
+    use ContainerAwareTrait;
 
     protected $model;
 

@@ -18,6 +18,14 @@ return [
         'user' => [
             'class' => 'Da\User\Module',
             'administrators' => ['user'],
+            'classMap' => ['User' => \tests\_fixtures\ApiUser::class],
+        ],
+    ],
+    'container' => [
+        'definitions' => [
+            \yii\filters\auth\CompositeAuth::class => [
+                'authMethods' => [\yii\filters\auth\HttpBearerAuth::class],
+            ],
         ],
     ],
     'components' => [

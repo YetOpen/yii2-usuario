@@ -49,10 +49,18 @@ Running Tests
 
 We are using `Codeception` for testing the module. To run tests do the following: 
 
+- Use PHP 7.4 or later with the `intl`, `gd` and `imagick` extensions (the two factor authentication tests render
+  the QR code with imagick).
+- Run `composer install`. No `composer.lock` is committed: Composer installs the dependencies for your PHP version
+  (Codeception 4 on PHP 7.4, Codeception 5 on PHP 8).
 - Create a `yii2-usuario-test` database. 
 - Add database access configuration in `tests/_app/config/db.php` (or create `db.local.php` in the same directory) and `codeception.dist.yml`.
+- Run `php tests/_app/yii.php migrate/up --interactive=0 --migrationPath=@yii/rbac/migrations`
 - Run `./vendor/bin/codecept build`
 - Run `./vendor/bin/codecept run`
+- Run `./vendor/bin/phpstan analyse`
+
+The GitHub workflow (`.github/workflows/php.yml`) runs the same steps on every supported PHP version.
 
 We still need to add `unit` tests to the module. Feel free to add your tests to it as long as it makes use of 
 `Codeception`. 

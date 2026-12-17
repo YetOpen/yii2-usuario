@@ -15,7 +15,9 @@ CREATE TABLE `profile` (
   `website` varchar(255) DEFAULT NULL,
   `timezone` varchar(40) DEFAULT NULL,
   `bio` text,
+  `phone` varchar(16) DEFAULT NULL,
   PRIMARY KEY (`user_id`),
+  KEY `idx-profile-phone` (`phone`),
   CONSTRAINT `fk_user_profile` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
@@ -51,6 +53,23 @@ CREATE TABLE `token` (
   `created_at` int(11) NOT NULL,
   UNIQUE KEY `token_unique` (`user_id`,`code`,`type`),
   CONSTRAINT `fk_user_token` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- ----------------------------
+--  Table structure for `impersonation_log`
+-- ----------------------------
+DROP TABLE IF EXISTS `impersonation_log`;
+CREATE TABLE `impersonation_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `impersonator_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `user_agent` varchar(255) DEFAULT NULL,
+  `created_at` int(11) NOT NULL,
+  `ended_at` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_impersonation_log_impersonator_id_ended_at` (`impersonator_id`,`ended_at`),
+  KEY `idx_impersonation_log_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- ----------------------------
