@@ -62,8 +62,10 @@ Good to know:
 ```
 - The token is only returned in the body, never set as a cookie. The client uses it in place of the administrator's
   own, which it keeps to come back.
-- Ending does **not** revoke the token: it stays valid until it expires. Give it a short life by overriding
-  `getImpersonationToken()` (see below).
+- Ending revokes the token only if the application checks it at every authentication: put the log's id in the token
+  and ask `ImpersonationService::isActive()` (see `getImpersonationToken()` below). Otherwise it stays valid until it
+  expires.
+- Ending closes every impersonation the administrator has open, on other devices too.
 - Every impersonation is recorded in `{{%impersonation_log}}` (administrator, user, IP address, user agent, start and
   end), which needs the module's migrations. One that cannot be recorded does not start. `ended_at` stays empty when
   it was abandoned, e.g. by closing the browser. Switching identities from the web pages is not recorded there.
@@ -88,9 +90,22 @@ public function getAccessToken()
 - **Usage**: Called after successful login in the REST API to include the token in the response. Customize it to fit your authentication system (e.g., integrating with JWT or OAuth).
 
 ### getImpersonationToken()
-- **Signature**: `public function getImpersonationToken(User $impersonator)`
+- **Signature**: `public function getImpersonationToken(User $impersonator, ImpersonationLog $log)`
 - **Description**: The token an administrator receives to act as this user. By default it is `getAccessToken()`, so it
-  lasts as long as a login. Override it to issue a shorter-lived one.
+  lasts as long as a login and leaving does not revoke it. Override it to issue a shorter-lived one that carries the
+  log's id, and check that id where the token is accepted:
+```php
+public static function findIdentityByAccessToken($token, $type = null)
+{
+    $user = static::findOne($token->getClaim('uid'));
+    if ($user !== null && $token->hasClaim('impersonation')) {
+        // false once the administrator left, was blocked or is no longer an administrator
+        $service = Yii::createObject(\Da\User\Service\ImpersonationService::class);
+        return $service->isActive($token->getClaim('impersonation'), $user) ? $user : null;
+    }
+    return $user;
+}
+```
 
 ## Configuration Notes
 To use the REST API:

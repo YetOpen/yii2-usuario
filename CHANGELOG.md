@@ -4,7 +4,7 @@
 
 **Upgrading**: one migration, `m000000_000014_create_impersonation_log_table`; until it runs, `security/impersonate` answers with an error and nothing else changes. With `enableSwitchIdentities` on (the default), administrators can impersonate through the REST API too.
 
-- New: REST impersonation (`api/v1/SecurityController`): `POST security/impersonate` gives an administrator the access token to act as another user (never as another administrator, nor as a blocked user), `POST security/end-impersonation` records that they stopped. Each one is recorded in `{{%impersonation_log}}`. `User::getImpersonationToken()` can be overridden to issue a shorter-lived token
+- New: REST impersonation (`api/v1/SecurityController`): `POST security/impersonate` gives an administrator the access token to act as another user (never as another administrator, nor as a blocked user), `POST security/end-impersonation` records that they stopped. Each one is recorded in `{{%impersonation_log}}`. `User::getImpersonationToken()` can be overridden to issue a shorter-lived token, and one that carries the record's id is revoked when the administrator leaves if the application checks it with `ImpersonationService::isActive()`
 - New: `AuthHelper::isAdministrator(User $user)` tells whether the given user is an administrator; `isAdmin()` checks the administrator permission of the signed-in user
 
 ## 1.7.3 Dec 14th, 2026
