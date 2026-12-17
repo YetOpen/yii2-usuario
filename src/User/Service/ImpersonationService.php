@@ -20,6 +20,7 @@ use yii\base\InvalidConfigException;
 use yii\db\Exception as DbException;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
+use yii\web\HttpException;
 
 /**
  * Lets an administrator act as another user through the REST API: the counterpart of
@@ -89,7 +90,7 @@ class ImpersonationService
 
     /**
      * Records the impersonation and returns the access token to act as the user. An impersonation
-     * that cannot be recorded does not start.
+     * that cannot be recorded does not start, and one whose token cannot be issued is not recorded.
      *
      * @param  User                   $impersonator
      * @param  User                   $user
@@ -99,8 +100,6 @@ class ImpersonationService
      */
     public function start(User $impersonator, User $user)
     {
-        $token = $user->getImpersonationToken($impersonator);
-
         $request = Yii::$app->getRequest();
         $log = new ImpersonationLog([
             'impersonator_id' => $impersonator->id,
@@ -108,15 +107,49 @@ class ImpersonationService
             'ip' => $this->getModule()->disableIpLogging ? '127.0.0.1' : $request->getUserIP(),
             'user_agent' => mb_substr((string)$request->getUserAgent(), 0, 255, 'UTF-8'),
         ]);
-        if (!$log->save()) {
-            throw new DbException('The impersonation could not be recorded.', $log->getErrors());
-        }
 
-        return $token;
+        return ImpersonationLog::getDb()->transaction(function () use ($impersonator, $user, $log) {
+            if (!$log->save()) {
+                throw new DbException('The impersonation could not be recorded.', $log->getErrors());
+            }
+
+            return $user->getImpersonationToken($impersonator, $log);
+        });
     }
 
     /**
-     * Marks as ended every impersonation the administrator still has open.
+     * Whether a token issued for an impersonation may still be used: the administrator has not left
+     * it, and could still start it now. An application whose tokens carry the log's id calls it when
+     * it authenticates one, which is what makes them revocable.
+     *
+     * @param  int|string $logId the `ImpersonationLog` id the token carries
+     * @param  User       $user  the user the token belongs to
+     * @return bool
+     */
+    public function isActive($logId, User $user)
+    {
+        $log = ImpersonationLog::findOne(['id' => (int)$logId, 'user_id' => $user->id, 'ended_at' => null]);
+        if ($log === null) {
+            return false;
+        }
+        /** @var User|null $impersonator */
+        $impersonator = $user::findOne(['id' => $log->impersonator_id]);
+        if ($impersonator === null) {
+            return false;
+        }
+
+        try {
+            $this->ensureAllowed($impersonator, $user);
+        } catch (HttpException $e) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Marks as ended every impersonation the administrator still has open, on any device: their
+     * tokens stop working where the application checks {@see isActive()}.
      *
      * @param  User $impersonator
      * @return int  how many were open

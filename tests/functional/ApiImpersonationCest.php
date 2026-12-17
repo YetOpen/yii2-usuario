@@ -44,10 +44,10 @@ class ApiImpersonationCest
         $answer = $this->impersonate($I, $user->id);
 
         $I->seeResponseCodeIs(200);
-        $I->assertSame(['token' => 'token-' . $user->id], $answer);
         $I->dontSeeCookie('userToken');
         $logs = ImpersonationLog::find()->all();
         $I->assertCount(1, $logs);
+        $I->assertSame(['token' => 'token-' . $user->id . '-' . $logs[0]->id], $answer);
         $I->assertEquals([$admin->id, $user->id], [$logs[0]->impersonator_id, $logs[0]->user_id]);
         $I->assertSame('127.0.0.1', $logs[0]->ip);
         $I->assertNotNull($logs[0]->created_at);
@@ -189,6 +189,44 @@ class ApiImpersonationCest
         $I->assertNull($others->ended_at);
     }
 
+    public function testTheTokenStopsWorkingWhenTheAdministratorLeaves(FunctionalTester $I)
+    {
+        $admin = $this->signIn($I, self::ADMIN);
+        $user = User::findOne($I->grabFixture('user', 'seconduser')->id);
+        $token = $this->impersonate($I, $user->id)['token'];
+        $I->assertEquals($user->id, $this->whoIs($token));
+
+        $I->amGoingTo('block the administrator, then let them in again');
+        $admin->updateAttributes(['blocked_at' => time()]);
+        $I->assertNull($this->whoIs($token));
+        $admin->updateAttributes(['blocked_at' => null]);
+        $I->assertEquals($user->id, $this->whoIs($token));
+
+        $I->amGoingTo('use the record for somebody else');
+        $logId = ImpersonationLog::find()->one()->id;
+        $I->assertNull($this->whoIs('token-' . $admin->id . '-' . $logId));
+
+        $this->post($I, 'end-impersonation');
+        $I->assertNull($this->whoIs($token));
+        $I->assertEquals($user->id, $this->whoIs('token-' . $user->id), 'The own login of the user is untouched');
+    }
+
+    public function testTheTokenStopsWorkingWhenTheCallerIsNoLongerAnAdministrator(FunctionalTester $I)
+    {
+        $I->haveFixtures(['permission' => PermissionFixture::class, 'assignment' => AssignmentFixture::class]);
+        Yii::$app->getModule('user')->administratorPermissionName = 'admin';
+        $auth = Yii::$app->getAuthManager();
+        $caller = $this->signIn($I, 'seconduser');
+        $auth->assign($auth->getRole('admin'), $caller->id);
+        $target = $I->grabFixture('user', 'user_with_expired_recovery_token');
+        $token = $this->impersonate($I, $target->id)['token'];
+        $I->assertEquals($target->id, $this->whoIs($token));
+
+        $auth->revoke($auth->getRole('admin'), $caller->id);
+
+        $I->assertNull($this->whoIs($token));
+    }
+
     public function testOnlyPost(FunctionalTester $I)
     {
         $this->signIn($I, self::ADMIN);
@@ -206,6 +244,15 @@ class ApiImpersonationCest
         $I->haveHttpHeader('Authorization', 'Bearer token-' . $user->id);
 
         return $user;
+    }
+
+    /** @return int|null the user a token authenticates, as `HttpBearerAuth` resolves it */
+    private function whoIs($token)
+    {
+        $class = Yii::$app->getUser()->identityClass;
+        $identity = $class::findIdentityByAccessToken($token);
+
+        return $identity === null ? null : $identity->id;
     }
 
     private function impersonate(FunctionalTester $I, $userId)

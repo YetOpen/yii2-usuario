@@ -152,13 +152,16 @@ class User extends ActiveRecord implements IdentityInterface
     /**
      * The access token an administrator receives to act as this user
      * ({@see \Da\User\Service\ImpersonationService}). Override it to issue a token that expires
-     * sooner than a login's, or that names the administrator.
+     * sooner than a login's, and that carries the log's id: checking it with
+     * {@see \Da\User\Service\ImpersonationService::isActive()} at every authentication makes the token
+     * stop working as soon as the administrator leaves.
      *
-     * @param User $impersonator the administrator who will use it
+     * @param User             $impersonator the administrator who will use it
+     * @param ImpersonationLog $log          the record of this impersonation, already saved
      *
      * @throws NotSupportedException
      */
-    public function getImpersonationToken(User $impersonator)
+    public function getImpersonationToken(User $impersonator, ImpersonationLog $log)
     {
         return $this->getAccessToken();
     }
