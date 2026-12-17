@@ -71,7 +71,7 @@ class ImpersonationService
     }
 
     /**
-     * Refuses the request when the feature is off or the caller is not an administrator.
+     * Refuses the request when the feature is off or the caller is not an active administrator.
      *
      * @param  User                   $impersonator
      * @throws ForbiddenHttpException
@@ -81,7 +81,8 @@ class ImpersonationService
         if (!$this->getModule()->enableSwitchIdentities) {
             throw new ForbiddenHttpException(Yii::t('usuario', 'Switch identities is disabled.'));
         }
-        if (!$this->authHelper->isAdministrator($impersonator)) {
+        // A token issued before the block still authenticates.
+        if ($impersonator->getIsBlocked() || !$this->authHelper->isAdministrator($impersonator)) {
             throw new ForbiddenHttpException(Yii::t('usuario', 'User does not have sufficient permissions.'));
         }
     }

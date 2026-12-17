@@ -53,6 +53,24 @@ class SecurityController extends Controller
         return $behaviors;
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    public function beforeAction($action)
+    {
+        // Impersonation answers to an access token only. Without this, an application that configures
+        // no authentication method for the `CompositeAuth` above would fall back to the web session
+        // cookie, which the browser also sends with a request forged by another site.
+        if (in_array($action->id, ['impersonate', 'end-impersonation'], true)) {
+            Yii::$app->getUser()->enableSession = false;
+            Yii::$app->getUser()->loginUrl = null;
+            // Already loaded from the session when something read it earlier in the request.
+            Yii::$app->getUser()->setIdentity(null);
+        }
+
+        return parent::beforeAction($action);
+    }
+
     public function actionLogin()
     {
         /**
@@ -330,8 +348,8 @@ class SecurityController extends Controller
     }
 
     /**
-     * The signed-in user. Checked here too because the `CompositeAuth` above lets everyone in when
-     * the application configures no authentication method for it.
+     * The user the access token belongs to. Checked here too because the `CompositeAuth` above lets
+     * everyone in when the application configures no authentication method for it.
      *
      * @throws UnauthorizedHttpException
      * @return User

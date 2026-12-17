@@ -8,6 +8,7 @@ use tests\_fixtures\AssignmentFixture;
 use tests\_fixtures\PermissionFixture;
 use tests\_fixtures\UserFixture;
 use yii\base\Event;
+use yii\filters\auth\CompositeAuth;
 use yii\helpers\Url;
 use yii\web\ForbiddenHttpException;
 
@@ -111,6 +112,35 @@ class ApiImpersonationCest
         $I->assertEquals(1, ImpersonationLog::find()->count());
     }
 
+    public function testABlockedAdministratorCannotImpersonate(FunctionalTester $I)
+    {
+        $admin = $this->signIn($I, self::ADMIN);
+        $admin->updateAttributes(['blocked_at' => time()]);
+
+        $this->impersonate($I, $I->grabFixture('user', 'seconduser')->id);
+
+        $I->seeResponseCodeIs(403);
+        $this->seeNothingRecorded($I);
+    }
+
+    public function testTheWebSessionIsNotEnough(FunctionalTester $I)
+    {
+        $I->amLoggedInAs(User::findOne($I->grabFixture('user', self::ADMIN)->id));
+        $target = $I->grabFixture('user', 'seconduser')->id;
+
+        $this->impersonate($I, $target);
+        $I->seeResponseCodeIs(401);
+
+        $I->amGoingTo('ask again where the application configures no authentication method');
+        $definition = Yii::$container->getDefinitions()[CompositeAuth::class];
+        Yii::$container->set(CompositeAuth::class, ['authMethods' => []]);
+        $this->impersonate($I, $target);
+        Yii::$container->set(CompositeAuth::class, $definition);
+        $I->seeResponseCodeIs(401);
+
+        $this->seeNothingRecorded($I);
+    }
+
     public function testDisabledWithSwitchIdentities(FunctionalTester $I)
     {
         $this->signIn($I, self::ADMIN);
@@ -173,7 +203,7 @@ class ApiImpersonationCest
     private function signIn(FunctionalTester $I, $fixture)
     {
         $user = User::findOne($I->grabFixture('user', $fixture)->id);
-        $I->amLoggedInAs($user);
+        $I->haveHttpHeader('Authorization', 'Bearer token-' . $user->id);
 
         return $user;
     }

@@ -21,6 +21,13 @@ return [
             'classMap' => ['User' => \tests\_fixtures\ApiUser::class],
         ],
     ],
+    'container' => [
+        'definitions' => [
+            \yii\filters\auth\CompositeAuth::class => [
+                'authMethods' => [\yii\filters\auth\HttpBearerAuth::class],
+            ],
+        ],
+    ],
     'components' => [
         'assetManager' => [
             'basePath' => __DIR__ . '/../assets',

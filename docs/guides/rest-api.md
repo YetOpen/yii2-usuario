@@ -40,7 +40,7 @@ token of that user.
   `{"token": "..."}`.
     - `400`: `user_id` missing, or the administrator's own.
     - `401`: not authenticated.
-    - `403`: the caller is not an administrator, `enableSwitchIdentities` is off, or the user is blocked or an
+    - `403`: the caller is not an administrator (or is blocked), `enableSwitchIdentities` is off, or the user is blocked or an
       administrator too.
     - `404`: no such user (told to administrators only).
 - **End**: POST `/user/api/v1/security/end-impersonation`, with the administrator's own token. Returns
@@ -48,6 +48,18 @@ token of that user.
 
 Good to know:
 
+- Both endpoints accept an access token only, never the web session cookie. They authenticate with
+  `yii\filters\auth\CompositeAuth`, whose methods the application sets in its container; until it does, they answer
+  `401`:
+```php
+'container' => [
+    'definitions' => [
+        \yii\filters\auth\CompositeAuth::class => [
+            'authMethods' => [\yii\filters\auth\HttpBearerAuth::class],
+        ],
+    ],
+],
+```
 - The token is only returned in the body, never set as a cookie. The client uses it in place of the administrator's
   own, which it keeps to come back.
 - Ending does **not** revoke the token: it stays valid until it expires. Give it a short life by overriding
