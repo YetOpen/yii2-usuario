@@ -41,6 +41,7 @@
     "prefer-stable": true,
     "require": {
         "php": ">=5.5",
+        "yiisoft/yii2": "~2.0.56",
         "2amigos/yii2-selectize-widget": "^1.1",
         "yiisoft/yii2-authclient": "^2.1",
         "yiisoft/yii2-httpclient": "^2.0",

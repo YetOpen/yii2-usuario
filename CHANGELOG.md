@@ -2,6 +2,8 @@
 
 ## dev
 
+- Security: require `yiisoft/yii2` `~2.0.56`, the release fixing the security advisories published for 2.0.55 and earlier (session fixation, XSS in `asUrl()`, `renderTagAttributes()` and the JSONP callback, behavior injection, route-alias filter bypass, multipart DoS). An application still locked to an older Yii can no longer install this release without updating Yii too
+
 ## 1.8.0 Dec 17th, 2026
 
 **Upgrading**: no migrations. Every new option is off by default.
