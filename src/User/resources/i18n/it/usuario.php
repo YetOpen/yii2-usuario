@@ -197,6 +197,7 @@ return [
     'Two factor authentication disabled on {0}' => 'Autenticazione a due fattori disabilitata su {0}',
     'Two factor authentication has been disabled. Please log in again.' => 'Autenticazione a due fattori disabilitata. Effettua di nuovo l\'accesso.',
     'Two factor authentication has been disabled. Please login again.' => 'Autenticazione a due fattori disabilitata. Effettua di nuovo l\'accesso.',
+    'Two factor authentication is already enabled.' => 'L\'autenticazione a due fattori è già abilitata.',
     'Two factor authentication is not enabled.' => 'L\'autenticazione a due fattori non è abilitata.',
     'Two factor authentication on your account on {0} has just been turned off using one of your recovery codes.' => 'L\'autenticazione a due fattori del tuo account su {0} è stata appena disabilitata usando uno dei tuoi codici di recupero.',
     'User is already logged in' => 'L\'utente ha già effettuato l\'accesso',

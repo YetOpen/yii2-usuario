@@ -2,6 +2,8 @@
 
 ## dev
 
+- Security: the REST settings API (`api/v1/settings`) no longer hands out the TOTP secret while two factor authentication is on (`two-factor` with `google-authenticator` answers 403: disable it first to set it up again), and `two-factor-enable` and `two-factor-recovery-codes-regenerate` ask for the current password (`password` in the body, 401 when wrong, 403 for an account without a local password), as `two-factor-disable` already did (which answered 500 instead of 401 when the password was missing). A bearer token alone no longer lets its holder clone or replace the second factor. **Clients of these endpoints must now send the password**
+
 ## 1.8.0 Dec 17th, 2026
 
 **Upgrading**: no migrations. Every new option is off by default.
