@@ -2,6 +2,9 @@
 
 ## dev
 
+- Fix: the test database schema (`tests/_data/schema.sql`) lacked the `auth_tf_recovery_code` table added by `m000000_000011_create_auth_tf_recovery_code_table`, so every successful 2FA activation failed in the tests; no test covered it until now
+- New: functional tests of the two factor authentication flows end to end, with the code really sent by e-mail or SMS or computed from the authenticator app secret: web login (`TwoFactorLoginFlowCest`), enabling and disabling from the account settings with the recovery codes issued (`TwoFactorSettingsFlowCest`), recovery codes on the web and REST API and the REST API login challenge (`TwoFactorRecoveryCodeCest`)
+
 ## 1.8.0 Dec 17th, 2026
 
 **Upgrading**: no migrations. Every new option is off by default.
