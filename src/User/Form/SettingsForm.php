@@ -17,6 +17,7 @@ use Da\User\Model\User;
 use Da\User\Traits\ContainerAwareTrait;
 use Da\User\Traits\ModuleAwareTrait;
 use Yii;
+use yii\base\InvalidArgumentException;
 use yii\base\InvalidConfigException;
 use yii\base\InvalidParamException;
 use yii\base\Model;
@@ -99,7 +100,13 @@ class SettingsForm extends Model
             'currentPasswordValidate' => [
                 'current_password',
                 function ($attribute) {
-                    if (!$this->securityHelper->validatePassword($this->$attribute, $this->getUser()->password_hash)) {
+                    try {
+                        $isValid = $this->securityHelper->validatePassword($this->$attribute, $this->getUser()->password_hash);
+                    } catch (InvalidArgumentException $e) {
+                        // Not a hash: the password of this account is kept elsewhere (e.g. LDAP), see EVENT_AFTER_VALIDATE
+                        $isValid = false;
+                    }
+                    if (!$isValid) {
                         $this->addError($attribute, Yii::t('usuario', 'Current password is not valid'));
                     }
                 },

@@ -40,7 +40,9 @@ When enabled, the module will show a modal with a QrCode that has to be scanned 
 [iTunes](https://itunes.apple.com/us/app/google-authenticator/id388497605?mt=8)). 
 
 The application will display a code that needs to be inserted into the modal input box. If code verification goes well, 
-it will enable the two factor for the user. 
+it will enable the two factor for the user. The modal also asks for the current password (not to an account without one);
+an application that overrides the `settings/account` view must send it as `password`. While the authenticator app is on, its
+QrCode is not shown again: to set it up anew the user disables it first.
 
 If a user has enabled the two factor, and after successfully login via username and email, it will render a new section 
 where user will have to enter the code displayed on its Google Authenticator App in order to complete with the login 

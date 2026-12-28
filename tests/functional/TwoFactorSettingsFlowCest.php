@@ -1,10 +1,13 @@
 <?php
 
 use Da\TwoFA\Manager;
+use Da\User\Form\SettingsForm;
 use Da\User\Model\AuthTfRecoveryCode;
 use Da\User\Model\User;
 use Da\User\Service\TwoFactorEmailCodeGeneratorService;
+use tests\_fixtures\ProfileFixture;
 use tests\_fixtures\UserFixture;
+use yii\base\Event;
 use yii\helpers\Url;
 
 /**
@@ -16,7 +19,8 @@ class TwoFactorSettingsFlowCest
 {
     public function _before(FunctionalTester $I)
     {
-        $I->haveFixtures(['user' => UserFixture::class]);
+        // The settings menu reads the profile
+        $I->haveFixtures(['user' => UserFixture::class, 'profile' => ProfileFixture::class]);
         Yii::$app->getModule('user')->enableTwoFactorAuthentication = true;
     }
 
@@ -92,16 +96,121 @@ class TwoFactorSettingsFlowCest
         ]);
     }
 
-    public function testAskingTheQrCodeAgainKeepsTheSecret(FunctionalTester $I)
+    public function testEachSetupHasItsOwnSecret(FunctionalTester $I)
     {
         $me = $I->grabFixture('user', 'user');
         $I->amLoggedInAs($me);
 
         $this->choose($I, $me->id, 'google-authenticator');
-        $secret = User::findOne($me->id)->auth_tf_key;
+        $first = User::findOne($me->id)->auth_tf_key;
+        $this->choose($I, $me->id, 'google-authenticator');
+        $last = User::findOne($me->id)->auth_tf_key;
+
+        $I->assertNotSame($first, $last);
+        $I->assertStringContainsString($last, $I->grabPageSource());
+        $manager = new Manager();
+        $I->assertFalse($this->enable($I, $me->id, 'google-authenticator', $manager->getCurrentOneTimePassword($first))['success']);
+        $I->assertTrue($this->enable($I, $me->id, 'google-authenticator', $manager->getCurrentOneTimePassword($last))['success']);
+    }
+
+    public function testTheSecretOfTheActiveAuthenticatorIsKept(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['auth_tf_enabled' => true, 'auth_tf_type' => 'google-authenticator', 'auth_tf_key' => 'SECRETSECRETSECR']);
+        $I->amLoggedInAs($me);
+
         $this->choose($I, $me->id, 'google-authenticator');
 
-        $I->assertSame($secret, User::findOne($me->id)->auth_tf_key);
+        $I->seeResponseCodeIs(403);
+        $I->assertStringNotContainsString('SECRETSECRETSECR', $I->grabPageSource());
+        $I->assertSame('SECRETSECRETSECR', User::findOne($me->id)->auth_tf_key);
+    }
+
+    public function testEnablingAsksForTheCurrentPassword(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $I->amLoggedInAs($me);
+        $this->choose($I, $me->id, 'email');
+        $code = $this->grabLastEmailedCode($I);
+
+        foreach ([null, '', 'wrong', ['qwerty']] as $password) {
+            $response = $this->enable($I, $me->id, 'email', $code, $password);
+            $I->assertFalse($response['success']);
+            $I->assertNull($response['recovery_codes']);
+        }
+        $I->seeRecord(User::class, ['id' => $me->id, 'auth_tf_enabled' => 0]);
+
+        $I->expectTo('use the same code with the right password');
+        $I->assertTrue($this->enable($I, $me->id, 'email', $code)['success']);
+    }
+
+    public function testThePasswordCannotBeTriedWithoutLimit(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $I->amLoggedInAs($me);
+        $this->choose($I, $me->id, 'email');
+        $code = $this->grabLastEmailedCode($I);
+
+        for ($i = 0; $i < Yii::$app->getModule('user')->currentPasswordMaxAttempts; $i++) {
+            $this->enable($I, $me->id, 'email', $code, 'wrong');
+        }
+        $response = $this->enable($I, $me->id, 'email', $code);
+
+        $I->assertFalse($response['success']);
+        $I->assertStringContainsString('Too many wrong passwords', $response['message']);
+    }
+
+    /** What yii2-usuario-ldap does: the local hash is `x` and the password is checked elsewhere. */
+    public function testAPasswordKeptElsewhereIsAccepted(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['password_hash' => 'x']);
+        $I->amLoggedInAs($me);
+        $handler = function ($event) {
+            if ($event->sender->current_password === 'from-ldap') {
+                $event->sender->clearErrors('current_password');
+            }
+        };
+        Event::on(SettingsForm::class, SettingsForm::EVENT_AFTER_VALIDATE, $handler);
+
+        try {
+            $this->choose($I, $me->id, 'email');
+            $code = $this->grabLastEmailedCode($I);
+            $I->assertFalse($this->enable($I, $me->id, 'email', $code, 'wrong')['success']);
+            $I->assertTrue($this->enable($I, $me->id, 'email', $code, 'from-ldap')['success']);
+        } finally {
+            Event::off(SettingsForm::class, SettingsForm::EVENT_AFTER_VALIDATE, $handler);
+        }
+    }
+
+    public function testAnAccountWithoutPasswordHasNoneToGive(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['password_hash' => '']);
+        $I->amLoggedInAs($me);
+
+        $I->amOnRoute('/user/settings/account');
+        $I->dontSeeElement('#tfpassword');
+        $this->choose($I, $me->id, 'email');
+        $I->assertTrue($this->enable($I, $me->id, 'email', $this->grabLastEmailedCode($I), null)['success']);
+    }
+
+    public function testThePageHasTheFieldForThePassword(FunctionalTester $I)
+    {
+        $I->amLoggedInAs($I->grabFixture('user', 'user'));
+        $I->amOnRoute('/user/settings/account');
+        $I->seeElement('#tfmodal #tfpassword');
+    }
+
+    public function testMovingFromEmailToTheAuthenticatorAppCreatesANewSecret(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['auth_tf_enabled' => true, 'auth_tf_type' => 'email', 'auth_tf_key' => 'SECRETSECRETSECR']);
+        $I->amLoggedInAs($me);
+
+        $this->choose($I, $me->id, 'google-authenticator');
+
+        $I->assertNotSame('SECRETSECRETSECR', User::findOne($me->id)->auth_tf_key);
     }
 
     public function testWrongCodeDoesNotEnable(FunctionalTester $I)
@@ -139,7 +248,7 @@ class TwoFactorSettingsFlowCest
 
         $I->sendAjaxPostRequest(
             Url::to(['/user/settings/two-factor-enable', 'id' => $me->id]),
-            ['choice' => 'carrier-pigeon', 'code' => '000000']
+            ['choice' => 'carrier-pigeon', 'code' => '000000', 'password' => 'qwerty']
         );
 
         $I->seeResponseCodeIs(400);
@@ -221,11 +330,11 @@ class TwoFactorSettingsFlowCest
         $I->sendAjaxPostRequest(Url::to(['/user/settings/two-factor', 'id' => $id]), ['choice' => $choice]);
     }
 
-    private function enable(FunctionalTester $I, $id, $choice, $code)
+    private function enable(FunctionalTester $I, $id, $choice, $code, $password = 'qwerty')
     {
         $I->sendAjaxPostRequest(
             Url::to(['/user/settings/two-factor-enable', 'id' => $id]),
-            ['choice' => $choice, 'code' => $code]
+            ['choice' => $choice, 'code' => $code, 'password' => $password]
         );
         $I->seeResponseCodeIs(200);
 

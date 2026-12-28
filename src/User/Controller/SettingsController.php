@@ -28,6 +28,7 @@ use Da\User\Query\SocialNetworkAccountQuery;
 use Da\User\Query\UserQuery;
 use Da\User\Search\SessionHistorySearch;
 use Da\User\Service\EmailChangeService;
+use Da\User\Service\PasswordAttemptLimiter;
 use Da\User\Service\RecoveryCodeGeneratorService;
 use Da\User\Service\SessionHistory\TerminateUserSessionsService;
 use Da\User\Service\TwoFactorEmailCodeGeneratorService;
@@ -476,6 +477,10 @@ class SettingsController extends Controller
 
         switch ($choice) {
             case 'google-authenticator':
+                // The secret in use is not shown again: setting it up anew means disabling it first
+                if ($user->auth_tf_enabled && !in_array($user->auth_tf_type, ['email', 'sms'], true)) {
+                    throw new ForbiddenHttpException(Yii::t('usuario', 'Two factor authentication is already enabled.'));
+                }
                 $uri = $this->make(TwoFactorQrCodeUriGeneratorService::class, [$user])->run();
                 return $this->renderAjax('two-factor', ['id' => $id, 'uri' => $uri, 'user' => $user]);
             case 'email':
@@ -510,6 +515,14 @@ class SettingsController extends Controller
             return [
                 'success' => false,
                 'message' => Yii::t('usuario', 'User not found.')
+            ];
+        }
+        $passwordError = $this->getCurrentPasswordError($user);
+        if ($passwordError !== null) {
+            return [
+                'success' => false,
+                'message' => $passwordError,
+                'recovery_codes' => null,
             ];
         }
         $code = Yii::$app->request->post('code');
@@ -675,5 +688,44 @@ class SettingsController extends Controller
         $this->trigger(SocialNetworkConnectEvent::EVENT_BEFORE_DISCONNECT, $event);
         $account->delete();
         $this->trigger(SocialNetworkConnectEvent::EVENT_AFTER_DISCONNECT, $event);
+    }
+
+    /**
+     * Checks the current password sent as `password`, with the same limit of attempts as the REST settings API.
+     * An account without a password (e.g. created by a social login) has none to ask for.
+     *
+     * @param  User        $user
+     * @return string|null the message for the user, null when the password is right
+     */
+    protected function getCurrentPasswordError(User $user)
+    {
+        if (empty($user->password_hash)) {
+            return null;
+        }
+
+        $password = Yii::$app->request->post('password');
+        if (!is_string($password) || $password === '') {
+            return Yii::t('usuario', 'Current password is not valid');
+        }
+
+        /** @var PasswordAttemptLimiter $limiter */
+        $limiter = $this->make(PasswordAttemptLimiter::class, [$user]);
+        if (!$limiter->beginAttempt()) {
+            return Yii::t(
+                'usuario',
+                'Too many wrong passwords. Please try again in {0} seconds.',
+                [$limiter->getRemainingLockoutTime()]
+            );
+        }
+
+        /** @var SettingsForm $form */
+        $form = $this->make(SettingsForm::class);
+        $form->current_password = $password;
+        if (!$form->validate(['current_password'])) {
+            return Yii::t('usuario', 'Current password is not valid');
+        }
+        $limiter->reset();
+
+        return null;
     }
 }

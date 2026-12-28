@@ -41,7 +41,9 @@ class TwoFactorQrCodeUriGeneratorService implements ServiceInterface
     public function run()
     {
         $user = $this->user;
-        if (!$user->auth_tf_key) {
+        // Every setup gets its own secret: only the one last shown can be confirmed. A secret in use is kept.
+        $inUse = $user->auth_tf_enabled && !in_array($user->auth_tf_type, ['email', 'sms'], true);
+        if (!$inUse || !$user->auth_tf_key) {
             $user->auth_tf_key = (new Manager())->generateSecretKey();
             $user->updateAttributes(['auth_tf_key']);
         }
