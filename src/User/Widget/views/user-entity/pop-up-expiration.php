@@ -1,6 +1,9 @@
 <?php
 use yii\helpers\Html;
 
+/** @var yii\web\View $this */
+/** @var array $popupData */
+
 if (empty($popupData)) {
     return;
 }

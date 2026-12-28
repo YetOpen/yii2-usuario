@@ -378,7 +378,6 @@ return [
     'Validation error: ' => '',
     'Verification error of WebAuthn' => '',
     'Your attestation type is invalid and isn\'t supported.' => '',
-    'Last Used At' => '',
     'expires in' => '',
     'rpId hash mismatch!' => '',
 ];

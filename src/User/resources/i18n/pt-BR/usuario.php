@@ -378,7 +378,6 @@ return [
     'Your consent is required to work with this site' => '',
     'Your role requires 2FA, you won\'t be able to use the application until you enable it' => '',
     'Your two factor authentication method is based on "{0}".' => '',
-    'Last Used At' => '',
     'expires in' => '',
     'rpId hash mismatch!' => '',
     'Mobile phone not found, please check your profile' => '@@@@',

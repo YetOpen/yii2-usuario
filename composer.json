@@ -51,7 +51,7 @@
         "yiisoft/yii2-symfonymailer": "A mailer driver is needed to send e-mails. Older versions use abandoned Swiftmailer which can be replaced with symfonymailer",
         "2amigos/2fa-library": "Needed if you want to enable 2 Factor Authentication. Require version ^2 or ^3",
         "2amigos/qrcode-library": "Needed if you want to enable 2FA with QR Code generation. Require version ^2 or ^3",
-        "web-auth/webauthn-framework": "Needed to enable passkey (WebAuthn) login. Require >=5.2.4 <5.3.0 || >=5.3.1 (PHP >= 8.1)",
+        "web-auth/webauthn-framework": "Needed to enable passkey (WebAuthn) login. Require >=5.2.4 <5.3.0 || >=5.3.1 (PHP >= 8.2)",
         "spomky-labs/cbor-php": "Needed together with web-auth/webauthn-framework for passkey login",
         "symfony/uid": "Needed together with web-auth/webauthn-framework for passkey login",
         "sizeg/yii2-jwt": "Needed by the REST API controllers that authenticate with a JWT bearer token (api/v1/AuthController, the deprecated rest/v1/SecurityController). Require version ^2.0 and configure its `jwt` application component"
@@ -69,10 +69,7 @@
         "codeception/module-yii2": "^1.1",
         "codeception/module-asserts": "^2|^3",
         "codeception/module-db": "^2|^3",
-        "phpstan/phpstan": "^1.8",
-        "web-auth/webauthn-framework": ">=5.2.4 <5.3.0 || >=5.3.1",
-        "spomky-labs/cbor-php": "^3.1",
-        "symfony/uid": "^7.3"
+        "phpstan/phpstan": "^1.8"
     },
     "autoload": {
         "psr-4": {

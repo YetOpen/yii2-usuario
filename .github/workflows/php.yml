@@ -68,6 +68,11 @@ jobs:
             - name: Install
               run: composer install --prefer-dist --no-interaction
 
+            # Optional passkey (WebAuthn) libraries: they need PHP 8.2 or later
+            - name: Install the passkey libraries
+              if: ${{ !contains(fromJSON('["7.4", "8.0", "8.1"]'), matrix.php-versions) }}
+              run: composer require --dev --prefer-dist --no-interaction "web-auth/webauthn-framework:>=5.2.4 <5.3.0 || >=5.3.1" "spomky-labs/cbor-php:^3.1" "symfony/uid:^7.3"
+
             - name: Run migrations
               run: php tests/_app/yii.php migrate/up --interactive=0 --migrationPath=@yii/rbac/migrations
 
@@ -75,6 +80,8 @@ jobs:
               run: XDEBUG_MODE=coverage php vendor/bin/codecept run --coverage --coverage-xml
 
             - name: Run static code analysis
+              # the passkey classes it analyses are only installed from PHP 8.2
+              if: ${{ !contains(fromJSON('["7.4", "8.0", "8.1"]'), matrix.php-versions) }}
               run:  vendor/bin/phpstan analyse
 
             - name: Archive failed tests artifacts - test output & log

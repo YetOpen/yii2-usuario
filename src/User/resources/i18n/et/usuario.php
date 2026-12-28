@@ -376,7 +376,6 @@ return [
     'Your attestation type is invalid and isn\'t supported.' => '',
     'Your role requires 2FA, you won\'t be able to use the application until you enable it' => '',
     'Your two factor authentication method is based on "{0}".' => '',
-    'Last Used At' => '',
     'expires in' => '',
     'rpId hash mismatch!' => '',
     '{0, date, MMM dd, YYYY HH:mm}' => '',
