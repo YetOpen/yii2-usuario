@@ -122,6 +122,17 @@ class Module extends BaseModule
      */
     public $twoFactorAuthenticationLockoutTime = 300;
     /**
+     * @var int wrong current passwords a signed-in user can enter through the REST settings API
+     *          (`api/v1/settings`) before it stops checking them; 0 disables the limit
+     * @see \Da\User\Service\PasswordAttemptLimiter
+     */
+    public $currentPasswordMaxAttempts = 5;
+    /**
+     * @var int seconds that check stays locked after too many wrong passwords, counted from the
+     *          last one; also how long wrong passwords are remembered
+     */
+    public $currentPasswordLockoutTime = 300;
+    /**
      * @var bool whether to allow auto login or not
      */
     public $enableAutoLogin = true;

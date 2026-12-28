@@ -48,6 +48,8 @@ use yii\web\IdentityInterface;
  * @property string                 $auth_tf_mobile_phone
  * @property int                    $auth_tf_failed_attempts
  * @property int                    $auth_tf_last_failed_at
+ * @property int                    $password_failed_attempts
+ * @property int                    $password_last_failed_at
  * @property string                 $registration_ip
  * @property int                    $confirmed_at
  * @property int                    $blocked_at

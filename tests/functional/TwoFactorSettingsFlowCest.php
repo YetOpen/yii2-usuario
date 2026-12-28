@@ -92,16 +92,43 @@ class TwoFactorSettingsFlowCest
         ]);
     }
 
-    public function testAskingTheQrCodeAgainKeepsTheSecret(FunctionalTester $I)
+    public function testEachSetupHasItsOwnSecret(FunctionalTester $I)
     {
         $me = $I->grabFixture('user', 'user');
         $I->amLoggedInAs($me);
 
         $this->choose($I, $me->id, 'google-authenticator');
-        $secret = User::findOne($me->id)->auth_tf_key;
+        $first = User::findOne($me->id)->auth_tf_key;
+        $this->choose($I, $me->id, 'google-authenticator');
+        $last = User::findOne($me->id)->auth_tf_key;
+
+        $I->assertNotSame($first, $last);
+        $I->assertStringContainsString($last, $I->grabPageSource());
+        $manager = new Manager();
+        $I->assertFalse($this->enable($I, $me->id, 'google-authenticator', $manager->getCurrentOneTimePassword($first))['success']);
+        $I->assertTrue($this->enable($I, $me->id, 'google-authenticator', $manager->getCurrentOneTimePassword($last))['success']);
+    }
+
+    public function testTheSecretOfTheActiveAuthenticatorIsKept(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['auth_tf_enabled' => true, 'auth_tf_type' => 'google-authenticator', 'auth_tf_key' => 'SECRETSECRETSECR']);
+        $I->amLoggedInAs($me);
+
         $this->choose($I, $me->id, 'google-authenticator');
 
-        $I->assertSame($secret, User::findOne($me->id)->auth_tf_key);
+        $I->assertSame('SECRETSECRETSECR', User::findOne($me->id)->auth_tf_key);
+    }
+
+    public function testMovingFromEmailToTheAuthenticatorAppCreatesANewSecret(FunctionalTester $I)
+    {
+        $me = $I->grabFixture('user', 'user');
+        $me->updateAttributes(['auth_tf_enabled' => true, 'auth_tf_type' => 'email', 'auth_tf_key' => 'SECRETSECRETSECR']);
+        $I->amLoggedInAs($me);
+
+        $this->choose($I, $me->id, 'google-authenticator');
+
+        $I->assertNotSame('SECRETSECRETSECR', User::findOne($me->id)->auth_tf_key);
     }
 
     public function testWrongCodeDoesNotEnable(FunctionalTester $I)

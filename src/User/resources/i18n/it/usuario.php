@@ -194,6 +194,7 @@ return [
     'Recovery code' => 'Codice di recupero',
     'Save your recovery codes' => 'Salva i tuoi codici di recupero',
     'Too many wrong codes. Please try again in {0} seconds.' => 'Troppi codici errati. Riprova tra {0} secondi.',
+    'Too many wrong passwords. Please try again in {0} seconds.' => 'Troppe password errate. Riprova tra {0} secondi.',
     'Two factor authentication disabled on {0}' => 'Autenticazione a due fattori disabilitata su {0}',
     'Two factor authentication has been disabled. Please log in again.' => 'Autenticazione a due fattori disabilitata. Effettua di nuovo l\'accesso.',
     'Two factor authentication has been disabled. Please login again.' => 'Autenticazione a due fattori disabilitata. Effettua di nuovo l\'accesso.',

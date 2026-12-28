@@ -3,7 +3,8 @@
 namespace Da\User\Controller\api\v1;
 
 use Da\User\Factory\MailFactory;
-use Da\User\Helper\SecurityHelper;
+use Da\User\Form\SettingsForm;
+use Da\User\Service\PasswordAttemptLimiter;
 use Da\User\Service\RecoveryCodeGeneratorService;
 use Da\User\Service\TwoFactorDisableService;
 use Da\User\Service\TwoFactorEmailCodeGeneratorService;
@@ -16,6 +17,7 @@ use yii\filters\auth\CompositeAuth;
 use yii\helpers\ArrayHelper;
 use yii\rest\Controller;
 use yii\web\ForbiddenHttpException;
+use yii\web\TooManyRequestsHttpException;
 use yii\web\UnauthorizedHttpException;
 
 class SettingsController extends Controller
@@ -47,13 +49,13 @@ class SettingsController extends Controller
         switch ($choice) {
             case 'google-authenticator':
                 // While two factor authentication is on, its secret is never handed out again: a bearer token
-                // alone (a copied session, an impersonation token) must not be enough to clone the second factor.
+                // alone is not enough to read it.
                 // Setting it up anew means disabling it first, which asks for the password.
                 if ($user->auth_tf_enabled) {
                     throw new ForbiddenHttpException(Yii::t('usuario', 'Two factor authentication is already enabled.'));
                 }
-                // This service will automatically generate a base32 secret and save it
-                // to $user->auth_tf_key if one doesn't exist yet, then returns the QR Image Data URI
+                // This service generates a new base32 secret at each setup, saves it to $user->auth_tf_key and
+                // returns the QR Image Data URI
                 $uri = $this->make(TwoFactorQrCodeUriGeneratorService::class, [$user])->run();
 
                 return [
@@ -187,10 +189,14 @@ class SettingsController extends Controller
      * Asks the authenticated user to re-prove their account password (`password` in the body) before an action
      * that changes their second factor: the bearer token alone does not prove who is holding it.
      *
+     * The password is checked as the `current_password` of the account settings form, so that whoever extends that
+     * check there (yii2-usuario-ldap, on `SettingsForm::EVENT_AFTER_VALIDATE`) extends it here too.
+     *
      * @throws ForbiddenHttpException when the account has no local password (created through a social network):
      *                                there is no credential to re-prove, so the action is refused rather than
      *                                falling through to a check that could never pass
-     * @throws UnauthorizedHttpException when the password is wrong
+     * @throws UnauthorizedHttpException when the password is missing or wrong
+     * @throws TooManyRequestsHttpException after too many wrong passwords
      */
     protected function checkCurrentPassword($user)
     {
@@ -198,16 +204,27 @@ class SettingsController extends Controller
             throw new ForbiddenHttpException(Yii::t('usuario', 'Your account has no password set.'));
         }
 
-        // TODO: rate-limit the actions that call this. Each call is an oracle for one password guess, and
-        // yii\rest\Controller's rateLimiter behavior cannot be switched on until User implements
-        // yii\filters\RateLimitInterface.
-        /* @var $security SecurityHelper */
-        $security = $this->make(SecurityHelper::class);
-
-        // An empty password is refused here: yii\base\Security::validatePassword() throws on it (a 500, not a 401)
         $password = Yii::$app->request->post('password');
-        if (!is_string($password) || $password === '' || !$security->validatePassword($password, $user->password_hash)) {
+        if (!is_string($password) || $password === '') {
             throw new UnauthorizedHttpException(Yii::t('usuario', 'Current password is not valid'));
         }
+
+        /** @var PasswordAttemptLimiter $limiter */
+        $limiter = $this->make(PasswordAttemptLimiter::class, [$user]);
+        if (!$limiter->beginAttempt()) {
+            throw new TooManyRequestsHttpException(Yii::t(
+                'usuario',
+                'Too many wrong passwords. Please try again in {0} seconds.',
+                [$limiter->getRemainingLockoutTime()]
+            ));
+        }
+
+        /** @var SettingsForm $form */
+        $form = $this->make(SettingsForm::class);
+        $form->current_password = $password;
+        if (!$form->validate(['current_password'])) {
+            throw new UnauthorizedHttpException(Yii::t('usuario', 'Current password is not valid'));
+        }
+        $limiter->reset();
     }
 }

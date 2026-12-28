@@ -2,7 +2,13 @@
 
 ## dev
 
+**Upgrading**: run migrations (`m000000_000015_add_password_failed_attempts_columns_to_user_table`).
+
 - Security: the REST settings API (`api/v1/settings`) no longer hands out the TOTP secret while two factor authentication is on (`two-factor` with `google-authenticator` answers 403: disable it first to set it up again), and `two-factor-enable` and `two-factor-recovery-codes-regenerate` ask for the current password (`password` in the body, 401 when wrong, 403 for an account without a local password), as `two-factor-disable` already did (which answered 500 instead of 401 when the password was missing). A bearer token alone no longer lets its holder clone or replace the second factor. **Clients of these endpoints must now send the password**
+- Security: each setup of the authenticator app, from the account settings or the REST API, creates a new secret; one created by an earlier setup that was not completed is no longer reused
+- Security: the current password asked by the REST settings API can no longer be tried without limit: after `currentPasswordMaxAttempts` (default 5) wrong ones it answers 429 for `currentPasswordLockoutTime` seconds (default 300). The count is kept per user, apart from the one of the two factor codes
+- Fix: the limit of wrong two factor codes counts each attempt in one conditional update, so it also holds for simultaneous requests after the lock has expired, and an attempt refused while locked no longer extends the lock
+- Enh: the REST settings API checks the current password through `SettingsForm`, so an application or extension that accepts another password there on `SettingsForm::EVENT_AFTER_VALIDATE` (yii2-usuario-ldap) is honoured by the API too. A `password_hash` that is not a hash counts as a wrong password instead of raising an error
 - Fix: the test database schema (`tests/_data/schema.sql`) lacked the `auth_tf_recovery_code` table added by `m000000_000011_create_auth_tf_recovery_code_table`, so every successful 2FA activation failed in the tests; no test covered it until now
 - New: functional tests of the two factor authentication flows end to end, with the code really sent by e-mail or SMS or computed from the authenticator app secret: web login (`TwoFactorLoginFlowCest`), enabling and disabling from the account settings with the recovery codes issued (`TwoFactorSettingsFlowCest`), recovery codes on the web and REST API and the REST API login challenge (`TwoFactorRecoveryCodeCest`)
 
