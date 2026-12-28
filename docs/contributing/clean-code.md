@@ -62,6 +62,15 @@ We are using `Codeception` for testing the module. To run tests do the following
 
 The GitHub workflow (`.github/workflows/php.yml`) runs the same steps on every supported PHP version.
 
+The `Db` module loads the test database from `tests/_data/schema.sql`, which is written by hand, not generated from
+the migrations: a migration that adds a table or a column must add it to that file too, or the tests that reach it
+fail with "Base table or view not found" / "Unknown column".
+
+The two factor authentication tests send their SMS through `tests/_support/FakeSmsSender.php` (`FakeSmsSender::install()`),
+read the e-mail code from the sent message and compute the authenticator app code with `Da\TwoFA\Manager`. The REST
+API tests stop where an access token is issued: the module's `User::getAccessToken()` is not implemented, it belongs
+to the application.
+
 We still need to add `unit` tests to the module. Feel free to add your tests to it as long as it makes use of 
 `Codeception`. 
 

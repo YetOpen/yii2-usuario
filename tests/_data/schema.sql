@@ -88,9 +88,8 @@ CREATE TABLE `user` (
   UNIQUE KEY `user_unique_username` (`username`)
 ) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8;
 
-
 -- ----------------------------
---  Table structure for `auth_tf_recovery_code` (migration m000000_000011)
+--  Table structure for `auth_tf_recovery_code`
 -- ----------------------------
 DROP TABLE IF EXISTS `auth_tf_recovery_code`;
 CREATE TABLE `auth_tf_recovery_code` (
@@ -103,6 +102,7 @@ CREATE TABLE `auth_tf_recovery_code` (
   KEY `idx_auth_tf_recovery_code_user_id` (`user_id`),
   CONSTRAINT `fk_auth_tf_recovery_code_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
 
 DROP TABLE IF EXISTS `auth_assignment`;
 CREATE TABLE `auth_assignment` (
