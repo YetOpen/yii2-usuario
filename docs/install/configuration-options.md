@@ -41,7 +41,23 @@ does not check the code, so it neither reveals whether a code is right nor uses 
 #### twoFactorAuthenticationLockoutTime (type: `integer`, default: `300`)
 
 Seconds the code step stays locked after too many wrong codes, counted from the last wrong one. Wrong codes older
-than this are forgotten.
+than this are forgotten. A code submitted while the step is locked is not checked and does not extend the lock. `0`
+disables the limit.
+
+#### currentPasswordMaxAttempts (type: `integer`, default: `5`)
+
+How many wrong current passwords a signed-in user can enter through the REST settings API (`two-factor-enable`,
+`two-factor-disable`, `two-factor-recovery-codes-regenerate`) before it stops checking them and answers 429. The count
+is kept on the user record (columns `password_failed_attempts` and `password_last_failed_at`, added by migration
+`m000000_000015`), apart from the one of the two factor codes. Set it to `0` to disable the limit.
+
+#### currentPasswordLockoutTime (type: `integer`, default: `300`)
+
+Seconds that check stays locked after too many wrong passwords, counted from the last one. A password sent while it is
+locked is not checked and does not extend the lock. `0` disables the limit.
+
+With yii2-usuario-ldap a password that is not the local one is also tried on the directory, so each wrong password
+counts towards the account lockout of the domain too: keep `currentPasswordMaxAttempts` below the domain's threshold.
 
 #### twoFactorAuthenticationValidators (type: `array`)
 
