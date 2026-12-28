@@ -65,13 +65,14 @@ jobs:
             - name: Verify db connection & databases
               run: mysql -e "SHOW DATABASES;" -h127.0.0.1  -uroot -ppassword
 
+            # Optional passkey (WebAuthn) libraries: they need PHP 8.2 or later. Added before installing, so
+            # that they are resolved together with everything else
+            - name: Require the passkey libraries
+              if: ${{ !contains(fromJSON('["7.4", "8.0", "8.1"]'), matrix.php-versions) }}
+              run: composer require --dev --no-update --no-interaction "web-auth/webauthn-framework:>=5.2.4 <5.3.0 || >=5.3.1" "spomky-labs/cbor-php:^3.1" "symfony/uid:^7.3"
+
             - name: Install
               run: composer install --prefer-dist --no-interaction
-
-            # Optional passkey (WebAuthn) libraries: they need PHP 8.2 or later
-            - name: Install the passkey libraries
-              if: ${{ !contains(fromJSON('["7.4", "8.0", "8.1"]'), matrix.php-versions) }}
-              run: composer require --dev --prefer-dist --no-interaction "web-auth/webauthn-framework:>=5.2.4 <5.3.0 || >=5.3.1" "spomky-labs/cbor-php:^3.1" "symfony/uid:^7.3"
 
             - name: Run migrations
               run: php tests/_app/yii.php migrate/up --interactive=0 --migrationPath=@yii/rbac/migrations
