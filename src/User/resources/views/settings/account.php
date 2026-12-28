@@ -84,6 +84,12 @@ $module = Yii::$app->getModule('user');
                             <h4 class="modal-title" id="myModalLabel">
                                 <?= Yii::t('usuario', 'Two Factor Authentication (2FA)') ?></h4>
                         </div>
+                        <?php if (!empty($model->getUser()->password_hash)): ?>
+                            <div id="tfpasswordsection" style="padding: 15px 15px 0;">
+                                <label for="tfpassword"><?= Yii::t('usuario', 'Current password') ?></label>
+                                <input type="password" class="form-control" id="tfpassword" autocomplete="current-password"/>
+                            </div>
+                        <?php endif; ?>
                         <div class="modal-body">
                             ...
                         </div>
@@ -244,7 +250,7 @@ $(document)
                 choice = element[i].value;
         }
         
-        var data = {code: $('#tfcode').val(), choice: choice};
+        var data = {code: $('#tfcode').val(), choice: choice, password: $('#tfpassword').val()};
         data[{$csrfParam}] = {$csrfToken};
         $.post('{$verify}', data, function(data){
             btn.prop('disabled', false);
@@ -252,6 +258,8 @@ $(document)
                 $('#enable_tf_btn, #disable_tf_btn').toggleClass('hide');
                 $('#tfmessage').removeClass('alert-danger').addClass('alert-success').find('p').text(data.message);
                 $('.btn-submit-code').addClass('hide');
+                $('#tfpassword').val('');
+                $('#tfpasswordsection').addClass('hide');
 
                 if (data.recovery_codes && data.recovery_codes.length) {
                     var codesHtml = '<div class="alert alert-warning" style="margin-top:15px;">'

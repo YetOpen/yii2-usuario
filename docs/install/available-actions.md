@@ -25,7 +25,7 @@ The following is the list of action provided by the module:
 | **/user/settings/privacy** | Displays GDPR data page
 | **/user/settings/profile** | Displays profile settings form
 | **/user/settings/two-factor** | Show 2fa (Two factor authentication) | *id* | | https://github.com/2amigos/2fa-library required
-| **/user/settings/two-factor-enable** | Enabled 2fa | *id* | | https://github.com/2amigos/2fa-library required
+| **/user/settings/two-factor-enable** | Enabled 2fa (asks for the current password, `password`) | *id* | POST only | https://github.com/2amigos/2fa-library required
 | **/user/settings/two-factor-disable** | Disabled 2fa | *id* | POST only | https://github.com/2amigos/2fa-library required
 | **/user/profile/show** | Displays user's profile | *id*
 | **/user/admin/index** | Displays user management interface
