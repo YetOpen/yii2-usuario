@@ -280,7 +280,14 @@ class Module extends BaseModule
         'confirm/<id:\d+>/<code:[A-Za-z0-9_-]+>' => 'registration/confirm',
         'forgot' => 'recovery/request',
         'forgot/<email:[a-zA-Z0-9_.±]+@[a-zA-Z0-9-]+.[a-zA-Z0-9-.]+>' => 'recovery/request',
-        'recover/<id:\d+>/<code:[A-Za-z0-9_-]+>' => 'recovery/reset'
+        'recover/<id:\d+>/<code:[A-Za-z0-9_-]+>' => 'recovery/reset',
+        'passkey/create' => 'user-entity/create-passkey',
+        'passkey/challenge' => 'user-entity/create-passkey-challenge',
+        'passkey/store' => 'user-entity/store-passkey',
+        'passkey/index' => 'user-entity/index-passkey',
+        'passkey/login' => 'user-entity/login-passkey',
+        'passkey/update/<id:\d+>' => 'user-entity/update-passkey',
+        'passkey/delete/<id:\d+>' => 'user-entity/delete-passkey',
     ];
     /**
      * @var string
@@ -322,6 +329,7 @@ class Module extends BaseModule
      * @var boolean Whether to enable REST APIs.
      */
     public $enableRestApi = false;
+
     /**
      * @var string Which class to use as authenticator for REST API.
      *             Possible values: `HttpBasicAuth`, `HttpBearerAuth` or `QueryParamAuth`.
@@ -366,6 +374,54 @@ class Module extends BaseModule
         'GET recovery/reset' => 'recovery/reset',
         'POST recovery/reset' => 'recovery/reset',
     ];
+
+    /**
+     * @var boolean Whether to enable the login using passkeys.
+     */
+    public $enablePasskeyLogin = false;
+
+    /**
+     * @var boolean Whether a passkey login must still be completed with the second factor for
+     *              users that have two factor authentication enabled.
+     *              Default `false`: a verified passkey (device possession + user verification, and
+     *              phishing-resistant) is treated as a strong, self-sufficient authentication method.
+     *              Set to `true` if an organisational/compliance policy mandates the second factor
+     *              regardless of the login method; in that case a passkey login is refused for
+     *              accounts with 2FA enabled and the user is asked to sign in with password + 2FA.
+     */
+    public $passkeyLoginRequiresTwoFactor = false;
+
+    /**
+     * @var boolean Whether to enable a modal that suggest the user to use a passkey.
+     * This pop-up will be shown if the user doesn't have any passkeys, if the passkey login is enabled
+     * and only after the login.
+     */
+    public $enablePasskeyPopUp = false;
+    /**
+     * @var boolean Whether to enable a modal that remembers the user that one (or more) of his
+     * passkeys are expiring. This message will be shown after the login.
+     */
+    public $enablePasskeyExpiringNotification = false;
+
+
+    /**
+     * @var integer Time before the passkey will be eliminated since the last use.
+     * Usually this time is set between 6 and 12 months.
+     * This variable counts how many days before this will happen.
+     */
+    public $maxPasskeyAge = 365;
+
+    /**
+     * @var integer The maximum number of passkey for user.
+     * Usually this value is set between 5 and 10 passkeys.
+     */
+    public $maxPasskeysForUser = 10;
+
+    /**
+     * @var integer The number of days before the user receives an alert saying that his passkey is expiring.
+     * Usually this value is set between 15 and 30 days.
+     */
+    public $passkeyExpirationTimeLimit = 30;
 
     /**
      * @var int The maximum size of a profile image in bytes. Defaults to 16MB (MEDIUMBLOB limit).
