@@ -46,6 +46,8 @@ use yii\web\IdentityInterface;
  * @property int                    $auth_tf_enabled
  * @property string                 $auth_tf_type
  * @property string                 $auth_tf_mobile_phone
+ * @property int                    $auth_tf_failed_attempts
+ * @property int                    $auth_tf_last_failed_at
  * @property string                 $registration_ip
  * @property int                    $confirmed_at
  * @property int                    $blocked_at
@@ -102,6 +104,18 @@ class User extends ActiveRecord implements IdentityInterface
         return $fields;
     }
 
+    public function extraFields()
+    {
+        return [
+            'roles' => function () {
+                return array_values(\Yii::$app->authManager->getRolesByUser($this->id));
+            },
+            'permissions' => function () {
+                return array_values(\Yii::$app->authManager->getPermissionsByUser($this->id));
+            },
+        ];
+    }
+
     /**
      * {@inheritdoc}
      */
@@ -124,6 +138,14 @@ class User extends ActiveRecord implements IdentityInterface
      * @throws NotSupportedException
      */
     public static function findIdentityByAccessToken($token, $type = null)
+    {
+        throw new NotSupportedException('Method "' . __CLASS__ . '::' . __METHOD__ . '" is not implemented.');
+    }
+
+    /**
+     * @throws NotSupportedException
+     */
+    public function getAccessToken()
     {
         throw new NotSupportedException('Method "' . __CLASS__ . '::' . __METHOD__ . '" is not implemented.');
     }

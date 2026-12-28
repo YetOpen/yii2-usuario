@@ -14,6 +14,7 @@ namespace Da\User\Form;
 use Da\User\Helper\SecurityHelper;
 use Da\User\Model\User;
 use Da\User\Query\UserQuery;
+use Da\User\Service\TwoFactorAttemptLimiter;
 use Da\User\Traits\ContainerAwareTrait;
 use Da\User\Traits\ModuleAwareTrait;
 use Da\User\Validator\TwoFactorCodeValidator;
@@ -58,6 +59,12 @@ class LoginForm extends Model
      * @var SecurityHelper
      */
     protected $securityHelper;
+    /**
+     * @var bool whether the password of the user set with {@see setUser()} was already verified, at the first step
+     * of a two factor login: the password is then neither required nor checked again, and the user is not looked
+     * up again from `login`. Set by the caller only, never loaded from the request.
+     */
+    protected $passwordVerified = false;
 
     /**
      * @param UserQuery      $query
@@ -87,16 +94,46 @@ class LoginForm extends Model
     /**
      * {@inheritdoc}
      *
+     * In the `2fa` scenario (the code step of the login) only the code comes from the
+     * request: the user is the one whose password was already checked at the first step,
+     * set by the caller from the session ({@see setUser()} + {@see setPasswordVerified()}),
+     * and must not be replaceable by the posted data. Login and password stay active, so a
+     * caller that sets them instead still gets them validated.
+     */
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $scenarios['2fa'] = ['!login', '!password', '!rememberMe', 'twoFactorAuthenticationCode'];
+
+        return $scenarios;
+    }
+
+    /**
+     * {@inheritdoc}
+     *
      * @throws \Da\TwoFA\Exception\InvalidSecretKeyException (only if package is being used)
      */
     public function rules()
     {
+        $passwordToCheck = function () {
+            return !$this->passwordVerified;
+        };
+
         return [
-            'requiredFields' => [['login', 'password'], 'required'],
+            'requiredFields' => [['login', 'password'], 'required', 'when' => $passwordToCheck],
             'requiredFieldsTwoFactor' => [
                 ['login', 'password', 'twoFactorAuthenticationCode'],
                 'required',
-                'on' => '2fa'
+                'on' => '2fa',
+                'when' => $passwordToCheck,
+            ],
+            'requiredCodeTwoFactor' => [
+                'twoFactorAuthenticationCode',
+                'required',
+                'on' => '2fa',
+                'when' => function () {
+                    return $this->passwordVerified;
+                },
             ],
             'loginTrim' => ['login', 'trim'],
             'twoFactorAuthenticationCodeTrim' => ['twoFactorAuthenticationCode', 'trim'],
@@ -109,6 +146,7 @@ class LoginForm extends Model
                         $this->addError($attribute, Yii::t('usuario', 'Invalid login or password'));
                     }
                 },
+                'when' => $passwordToCheck,
             ],
             'twoFactorAuthenticationCodeValidate' => [
                 'twoFactorAuthenticationCode',
@@ -121,10 +159,22 @@ class LoginForm extends Model
                         $type = $this->user->auth_tf_type;
                         $class = ArrayHelper::getValue($validators, $type.'.class');
                         $codeDurationTime = ArrayHelper::getValue($validators, $type.'.codeDurationTime', 300);
+                        /** @var TwoFactorAttemptLimiter $limiter */
+                        $limiter = $this->make(TwoFactorAttemptLimiter::class, [$this->user]);
+                        if (!$limiter->beginAttempt()) {
+                            $this->addError($attribute, Yii::t(
+                                'usuario',
+                                'Too many wrong codes. Please try again in {0} seconds.',
+                                [$limiter->getRemainingLockoutTime()]
+                            ));
+                            return;
+                        }
                         $validator = $this
                         ->make($class, [$this->user, $this->twoFactorAuthenticationCode, $this->module->twoFactorAuthenticationCycles]);
                         $success = $validator->validate();
-                        if (!$success) {
+                        if ($success) {
+                            $limiter->reset();
+                        } else {
                             $this->addError($attribute, $validator->getUnsuccessLoginMessage($codeDurationTime));
                         }
                     }
@@ -172,7 +222,11 @@ class LoginForm extends Model
     public function beforeValidate()
     {
         if (parent::beforeValidate()) {
-            $this->user = $this->query->whereUsernameOrEmail(trim($this->login))->one();
+            // With a verified password the user is the one set by the caller, never one looked up from `login`:
+            // without it the validation fails (no user), it never falls back to a lookup without a password check
+            if (!$this->passwordVerified) {
+                $this->user = $this->query->whereUsernameOrEmail(trim((string) $this->login))->one();
+            }
 
             return true;
         }
@@ -195,5 +249,24 @@ class LoginForm extends Model
     public function setUser(IdentityInterface $user)
     {
         return $this->user = $user;
+    }
+
+    /**
+     * Marks the password of the user set with {@see setUser()} as already verified: used at the code step of a two
+     * factor login, so that the password checked at the first step never has to be kept to be checked again.
+     *
+     * @param bool $verified
+     */
+    public function setPasswordVerified($verified)
+    {
+        $this->passwordVerified = (bool) $verified;
+    }
+
+    /**
+     * @return bool
+     */
+    public function getPasswordVerified()
+    {
+        return $this->passwordVerified;
     }
 }

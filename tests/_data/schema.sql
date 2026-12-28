@@ -73,6 +73,8 @@ CREATE TABLE `user` (
   `auth_tf_enabled` tinyint(1) DEFAULT '0',
   `auth_tf_type` varchar(20) DEFAULT NULL,
   `auth_tf_mobile_phone` varchar(20) DEFAULT NULL,
+  `auth_tf_failed_attempts` int(11) NOT NULL DEFAULT '0',
+  `auth_tf_last_failed_at` int(11) DEFAULT NULL,
   `flags` int(11) NOT NULL DEFAULT '0',
   `last_login_at` int(11) DEFAULT NULL,
   `gdpr_consent` tinyint(1) NULL DEFAULT '0',
@@ -106,6 +108,21 @@ CREATE TABLE `user_entity` (
   UNIQUE KEY `idx-user_entity-credential_id` (`credential_id`),
   KEY `idx-user_entity-user_id` (`user_id`),
   CONSTRAINT `fk_user_entity_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+-- ----------------------------
+--  Table structure for `auth_tf_recovery_code`
+-- ----------------------------
+DROP TABLE IF EXISTS `auth_tf_recovery_code`;
+CREATE TABLE `auth_tf_recovery_code` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `code_hash` varchar(255) NOT NULL,
+  `used_at` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_auth_tf_recovery_code_user_id` (`user_id`),
+  CONSTRAINT `fk_auth_tf_recovery_code_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 

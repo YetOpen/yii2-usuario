@@ -111,6 +111,17 @@ class Module extends BaseModule
      */
     public $twoFactorAuthenticationCycles = 1;
     /**
+     * @var int wrong two factor authentication codes a user can enter (web login code step
+     *          or API verify) before the code step is locked for them; 0 disables the limit
+     * @see \Da\User\Service\TwoFactorAttemptLimiter
+     */
+    public $twoFactorAuthenticationMaxAttempts = 5;
+    /**
+     * @var int seconds the code step stays locked after too many wrong codes, counted from
+     *          the last one; also how long wrong codes are remembered
+     */
+    public $twoFactorAuthenticationLockoutTime = 300;
+    /**
      * @var bool whether to allow auto login or not
      */
     public $enableAutoLogin = true;
@@ -123,6 +134,30 @@ class Module extends BaseModule
      */
     public $enableSocialNetworkRegistration = true;
     /**
+     * @var bool whether a social network account not linked yet is linked at login to the existing user with the
+     *           same e-mail even when {@see $enableSocialNetworkRegistration} is false (with registration enabled
+     *           this always happens). Enable it only with providers whose e-mail addresses are verified and belong
+     *           to your organization (e.g. a single-tenant Microsoft365 client).
+     */
+    public $socialNetworkLinkByEmail = false;
+    /**
+     * @var array roles granted from the identity provider's groups, by auth client id, then group id:
+     *            `['microsoft365' => ['<group id>' => ['admin'], '<other group id>' => ['editor']]]`.
+     *            For a client listed here, which must implement {@see \Da\User\Contracts\AuthClientGroupsInterface},
+     *            every login aligns the user's roles named in its map with the groups (granted when in a mapped
+     *            group, revoked otherwise); other roles are left alone. A login whose groups cannot be read is
+     *            refused. Event {@see \Da\User\Event\SocialNetworkAuthEvent::EVENT_AFTER_ROLE_SYNC}.
+     */
+    public $socialNetworkGroupRoles = [];
+    /**
+     * @var bool whether a user unknown at social login (no linked account, no user with that e-mail) is created
+     *           when its groups map to at least one role in {@see $socialNetworkGroupRoles}, even when
+     *           {@see $enableSocialNetworkRegistration} is false. The user gets the e-mail as username and e-mail,
+     *           a random password, is confirmed, and no mail is sent. Event
+     *           {@see \Da\User\Event\SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER}.
+     */
+    public $socialNetworkCreateByGroup = false;
+    /**
      * @var bool whether to send a welcome mail after the registration process for social network
      */
     public $sendWelcomeMailAfterSocialNetworkRegistration = true;
@@ -134,6 +169,13 @@ class Module extends BaseModule
      * @var bool whether to display flash messages or not
      */
     public $enableFlashMessages = true;
+    /**
+     * @var bool whether a login form submitted with an invalid CSRF token (typically a login page left open
+     *           until the browser lost the CSRF cookie) redirects to a fresh login page, with a flash message,
+     *           instead of answering "400 Unable to verify your data submission". The submitted credentials
+     *           are discarded either way.
+     */
+    public $redirectLoginOnInvalidCsrfToken = false;
     /**
      * @var bool whether to be able to, as an admin, impersonate other users
      */
@@ -295,6 +337,7 @@ class Module extends BaseModule
      * @var array Routes for REST admin controller.
      */
     public $adminRestRoutes = [
+        'GET,HEAD users/me' => 'user/me',
         'GET,HEAD users' => 'admin/index',
         'POST users' => 'admin/create',
         'PUT,PATCH users/<id>' => 'admin/update',
@@ -313,6 +356,12 @@ class Module extends BaseModule
         'GET permissions' => 'api/v1/auth/permissions',
         'GET roles-by-user' => 'api/v1/auth/roles-by-user',
         'GET permissions-by-user' => 'api/v1/auth/permissions-by-user',
+        // Value is the controller/action relative to the `api/v1` the routePrefix already adds
+        // (cf. adminRestRoutes' `admin/index`), so URL `user/api/v1/recovery/*` → route
+        // `user/api/v1/recovery/*` → Da\User\Controller\api\v1\RecoveryController.
+        'POST recovery/request' => 'recovery/request',
+        'GET recovery/reset' => 'recovery/reset',
+        'POST recovery/reset' => 'recovery/reset',
     ];
 
     /**
@@ -362,6 +411,58 @@ class Module extends BaseModule
      * Usually this value is set between 15 and 30 days.
      */
     public $passkeyExpirationTimeLimit = 30;
+
+    /**
+     * @var int The maximum size of a profile image in bytes. Defaults to 16MB (MEDIUMBLOB limit).
+     */
+    public $maxProfileImageSize = 16 * 1024 * 1024;
+
+    /**
+     * @var string|null Name of the cookie the REST login action
+     * ({@see \Da\User\Controller\api\v1\SecurityController::actionLogin}) sets with the issued
+     * access token, in addition to returning it in the response body. Set to `null` (or an empty
+     * string) to disable the cookie and only return the token in the body.
+     */
+    public $apiTokenCookieName = 'userToken';
+
+    /**
+     * @var int Lifetime, in seconds, of the {@see $apiTokenCookieName} cookie. Should match the
+     * access token's own expiry so the cookie does not outlive/underlive the token. `0` emits a
+     * session cookie. Defaults to 24h.
+     */
+    public $apiTokenCookieDuration = 86400;
+
+    /**
+     * @var string `SameSite` policy of the {@see $apiTokenCookieName} cookie: `Strict`, `Lax` or
+     * `None` (`None` additionally requires HTTPS/`Secure`). Use `Lax` when an SSR frontend must
+     * receive the cookie on top-level navigations.
+     */
+    public $apiTokenCookieSameSite = 'Strict';
+
+    /**
+     * @var bool When `true`, emit the {@see $apiTokenCookieName} cookie with its **raw** value (the
+     * bare access token) via a manually built `Set-Cookie` header, so an external consumer (e.g. an
+     * SSR/BFF layer) can read it and forward it as a `Bearer` token. When `false` (default) the
+     * cookie is added through the response cookie collection, which — if `cookieValidationKey` is
+     * set — wraps the value in Yii's signed/serialized envelope (readable only by this app).
+     */
+    public $apiTokenCookieRaw = false;
+
+    /**
+     * @var string|null Reset-link template for the **API** password-recovery flow
+     * ({@see \Da\User\Controller\api\v1\RecoveryController}). An absolute URL to a decoupled
+     * frontend's reset page containing a `{token}` placeholder, e.g.
+     * `https://app.example.com/auth/reset?token={token}`; `{token}` is replaced with the recovery
+     * token's {@see \Da\User\Model\Token::getApiToken() opaque form}.
+     *
+     * This is intentionally **backend configuration**, never a value supplied by the client: a
+     * reset link is emailed to the account owner, so its host must be authoritative and cannot be
+     * influenced by the caller (otherwise a request for someone else's address could carry a
+     * phishing link). When `null`, the API request-recovery action cannot build a usable link and
+     * logs an error while still returning a generic success (no user enumeration). The web flow is
+     * unaffected — it keeps using `Token::getUrl()`.
+     */
+    public $passwordRecoveryUrl = null;
 
     /**
      * @return string with the hit to be used with the give consent checkbox

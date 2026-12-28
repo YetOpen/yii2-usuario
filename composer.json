@@ -53,7 +53,8 @@
         "2amigos/qrcode-library": "Needed if you want to enable 2FA with QR Code generation. Require version ^2 or ^3",
         "web-auth/webauthn-framework": "Needed to enable passkey (WebAuthn) login. Require >=5.2.4 <5.3.0 || >=5.3.1 (PHP >= 8.1)",
         "spomky-labs/cbor-php": "Needed together with web-auth/webauthn-framework for passkey login",
-        "symfony/uid": "Needed together with web-auth/webauthn-framework for passkey login"
+        "symfony/uid": "Needed together with web-auth/webauthn-framework for passkey login",
+        "sizeg/yii2-jwt": "Needed by the REST API controllers that authenticate with a JWT bearer token (api/v1/AuthController, the deprecated rest/v1/SecurityController). Require version ^2.0 and configure its `jwt` application component"
     },
     "require-dev": {
         "php": ">=7.4",
@@ -64,7 +65,6 @@
         "squizlabs/php_codesniffer": "*",
         "phpmd/phpmd": "@stable",
         "codeception/codeception": "^4|^5",
-        "roave/security-advisories": "dev-master",
         "codeception/module-filesystem": "^2|^3",
         "codeception/module-yii2": "^1.1",
         "codeception/module-asserts": "^2|^3",
@@ -85,9 +85,6 @@
         }
     },
     "config": {
-        "platform": {
-            "php": "7.4"
-        },
         "preferred-install": {
             "*": "auto"
         },

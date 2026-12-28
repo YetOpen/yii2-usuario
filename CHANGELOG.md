@@ -3,6 +3,71 @@
 ## dev
 
 - Enh: Added passkey (WebAuthn) registration and login. The WebAuthn stack (`web-auth/webauthn-framework`, `spomky-labs/cbor-php`, `symfony/uid`) is an optional dependency; enable with `enablePasskeyLogin`. (Ettore; security review and hardening by alessioarrigoni)
+- Fix: the test database schema (`tests/_data/schema.sql`) lacked the `auth_tf_recovery_code` table added by `m000000_000011_create_auth_tf_recovery_code_table`, so every successful 2FA activation failed in the tests; no test covered it until now
+- New: functional tests of the two factor authentication flows end to end, with the code really sent by e-mail or SMS or computed from the authenticator app secret: web login (`TwoFactorLoginFlowCest`), enabling and disabling from the account settings with the recovery codes issued (`TwoFactorSettingsFlowCest`), recovery codes on the web and REST API and the REST API login challenge (`TwoFactorRecoveryCodeCest`)
+
+## 1.8.0 Dec 17th, 2026
+
+**Upgrading**: no migrations. Every new option is off by default.
+
+- New: `Microsoft365` property `tenant`: the authorization and token URLs of that tenant (single-tenant apps), and the ID token must belong to that tenant and app (`tid`, `aud`)
+- New: `Microsoft365::getGroups()` (interface `AuthClientGroupsInterface`): the `groups` claim of the ID token, `null` on overage
+- Fix: `Microsoft365::getEmail()` falls back to `userPrincipalName` when `mail` is empty (was an undefined index)
+- New: module options `socialNetworkLinkByEmail`, `socialNetworkGroupRoles` (roles aligned with the identity provider's groups at every social login) and `socialNetworkCreateByGroup` (users created from their groups)
+- New: `SocialNetworkAuthEvent::EVENT_AFTER_CREATE_USER`, `EVENT_AFTER_ROLE_SYNC` and `$isValid`, to refuse a social login; linking, creation and role alignment run in one transaction, rolled back on refusal
+
+## 1.7.3 Dec 14th, 2026
+
+**Upgrading**: no migrations.
+
+- Fix: at the web login's code step (`security/confirm`) a wrong code was counted twice, once by the field's AJAX validation and once by the submit, so the lockout came after about half of `twoFactorAuthenticationMaxAttempts`. The AJAX validation no longer checks the code (it would reveal whether a code is right without using an attempt): the code is checked, and counted, only when the form is submitted
+
+## 1.7.2 Dec 12th, 2026
+
+**Upgrading**: no migrations.
+
+- Fix: Italian translation of "Rule" ("Regola", was "ruolo"), from upstream 2amigos/yii2-usuario#584
+
+## 1.7.1 Dec 2nd, 2026
+
+**Upgrading**: no migrations. A user caught between the password step and the 2FA code
+step of the web login during the upgrade has to enter the password again.
+
+- Fix: the web login no longer keeps the plaintext password in the session between the password step and the 2FA code step. The pending login (`SecurityController::PENDING_TWO_FACTOR_LOGIN`, still the `credentials` session key) now holds `login`, `user_id`, `verified_at` and `rememberMe`; `security/confirm` validates only the code, for that user (`LoginForm::setPasswordVerified()`), and both `confirm` and `recovery-code` refuse a pending login older than `SecurityController::$twoFactorPendingLoginLifetime` (default 600 seconds) or whose password changed in between (an HMAC of the password hash, keyed with the auth key, is stored instead of the password). A pending login stored by an older release (with the password) is discarded, so a user caught between the two steps during the upgrade enters the password again
+- Fix: the test suite and the GitHub workflow work again on every PHP version of the matrix (7.4 to 8.4): no `config.platform` pin and no `roave/security-advisories` in `require-dev` (it refused every PHP release with open advisories, so `composer install` always failed), Codeception 5 suite keys (`actor`, `paths.output`), `imagick` in the workflow, a vendor cache per PHP version, phpstan without errors (unused `MailAwareTrait` removed from `UserConfirmationService`, optional `sizeg/yii2-jwt` class ignored)
+- New: `Module::$redirectLoginOnInvalidCsrfToken` (default `false`): a login form submitted with an invalid CSRF token (a login page left open until the browser lost the CSRF cookie) redirects to a fresh login page with a warning flash message instead of answering `400 Unable to verify your data submission`; the submitted credentials are never checked
+- Fix: `sizeg/yii2-jwt` is listed in `suggest`: `api/v1/AuthController` and the deprecated `rest/v1/SecurityController` authenticate with its `JwtHttpBearerAuth`, but the package was not declared anywhere; the REST API guide explains how to install and configure it
+
+## 1.7.0 Nov 23rd, 2026
+
+**Upgrading**: run the migrations, three are new in this release:
+`m000000_000011_add_image_column_to_profile_table`,
+`m000000_000011_create_auth_tf_recovery_code_table` and
+`m000000_000012_add_auth_tf_failed_attempts_columns_to_user_table`.
+Applications overriding the `settings/account` view must now call
+`settings/two-factor-enable` and `settings/two-factor-mobile-phone` as POST
+requests carrying the CSRF token.
+
+- Fix: two factor authentication codes can no longer be guessed without limit: after `twoFactorAuthenticationMaxAttempts` (default 5) wrong codes, at the web login's code step (ajax validation included) or at the API `verify` endpoint (`429`), no code is checked for that user until `twoFactorAuthenticationLockoutTime` (default 300) seconds have passed since the last wrong one. The count is kept on the user record (new migration `m000000_000012_add_auth_tf_failed_attempts_columns_to_user_table`), not in the session, and a wrong code at the web code step now triggers `FormEvent::EVENT_FAILED_LOGIN`
+- Fix: "Remember me" chosen at the first step of a login with 2FA is kept at the code step, instead of being lost
+- Fix: `settings/two-factor-mobile-phone` and `settings/two-factor-enable` only accept POST (CSRF-checked) and read their parameters from the body: a cross-site GET (a link, an `<img>`) could change a signed-in user's 2FA mobile phone. The number can no longer be changed while 2FA is enabled, so the login SMS codes cannot be moved to an unverified number. Views overriding `settings/account` must send these requests as POST with the CSRF token
+- Fix: the web login's code step sends one e-mail / SMS code per challenge instead of one per page load: a reload reuses the code still pending (`hasPendingCode()`), a new one is sent only once it expires, also when the password is submitted again, so whoever holds the password can no longer flood the user's inbox or phone by reloading the page or repeating the login
+- Fix: a signed-in user reaching `security/confirm` or `security/recovery-code` (e.g. submitting a stale code form from another tab) is sent home instead of getting a 403: the access rules now let them in, so the actions' own signed-in guard applies
+- Fix: `settings/two-factor-enable` and `settings/two-factor-mobile-phone` now refuse (403) an `id` other than the signed-in user's, like `two-factor` and `two-factor-disable` already did: any signed-in user could set another account's 2FA mobile phone (receiving its SMS codes) or enable 2FA on it
+- Fix: an e-mail / SMS 2FA code is bound to the user it was sent to (`*_code_user_id` in the session, checked by `TwoFactorEmailValidator` / `TwoFactorTextMessageValidator`), compared with `hash_equals()` and spent once used (`clearCode()`) at login and when enabling 2FA, so a code received for one account can no longer sign in another
+- Fix: the 2FA code step of the web login (`security/confirm`) no longer loads `login`, `password` or `rememberMe` from the request: in the `2fa` scenario of `LoginForm` only the code is safe, so a user at the code step cannot swap in another account's credentials
+- New: recovery-code login for two factor authentication on the web login (`security/recovery-code`, linked from the code step): a valid unused recovery code disables 2FA via `TwoFactorDisableService`; enabling 2FA from the web settings now generates and shows the recovery codes once, like the API; disabling 2FA with a recovery code (web or API) sends the user a 2FA-disabled notification email
+- New: REST endpoint to disable two factor authentication for the logged-in user (`api/v1/SettingsController::two-factor-disable`), gated behind a re-check of the account password and clearing the channel and outstanding recovery codes via `TwoFactorDisableService`; sends the 2FA-disabled notification email (mp1509)
+- Fix: API password reset now consumes the recovery token via `Token::deleteAll()` instead of the AR instance `delete()`, so single-use cleanup is not vetoed by a host app's `EVENT_BEFORE_DELETE` permission guard on the unauthenticated reset request (mp1509)
+- Enh: API password reset returns password validation errors as `422 [{field, message}]` (distinct from the opaque `400` for a bad/expired token), so clients can show why a password was rejected (mp1509)
+- New: REST password recovery flow (`api/v1/RecoveryController`): `POST recovery/request`, `GET/POST recovery/reset` with an opaque token; recovery email links to a decoupled frontend via `Module::$passwordRecoveryUrl` instead of the web route (web flow unchanged) (mp1509)
+- New: REST API login via JWT (`api/v1/SecurityController::login`), with optional post-login redirect; JWT generation lives on the User model (gabriél, mp1509)
+- New: REST API for RBAC introspection — roles and permissions scoped by privilege (`api/v1/AuthController`) (gabriél, mp1509)
+- Enh: REST login also sets the access token as an httpOnly cookie, configurable via `Module::$apiTokenCookie*`, with a raw-value option for SSR/BFF layers (mp1509)
+- Enh: Deprecated the legacy `rest/` REST controllers in favour of `api/v1/` (mp1509)
+- Enh: Set `__CLASS__` as the log category in services (AndreScara11)
+- Enh: Added UserBlockService to the Bootstrap classMap (AndreScara11)
+- Fix: Implicit nullable parameter for PHP 8.4 compatibility (TonisOrmisson)
 - Enh: Changed exception thrown in PasswordRecoveryService from `RuntimeException` to `NotFoundException`. (eseperio)
 - New #553: created Da\User\AuthClient\Microsoft365 auth client (edegaudenzi)
 - Ehh: Added SecurityHelper to the Bootstrap classMap
@@ -11,6 +76,8 @@
 - Ehh: Added option to pre-fill recovery email via url parameter (TonisOrmisson)
 - Ehh: Fixed pretty-url rules not initialized for console apps (TonisOrmisson)
 - Fix #572: Correctly positioned the 'Disconnect' button in networks view (edegaudenzi)
+- Ehh: updated Italian (it) translation (edegaudenzi)
+- Ehh: Add user profile image upload feature (AndreScara11)
 
 ## 1.6.3 Mar 18th, 2024
 

@@ -190,6 +190,7 @@ Helpful Guides
 - [Social Network Authentication](guides/social-network-authentication.md)
 - [How to Enable session history](guides/how-to-use-session-history.md)
 - [How to Implement and Use Passkeys](guides/passkeys.md)
+- [Rest API](guides/rest-api.md)
 
 Contributing
 ------------
